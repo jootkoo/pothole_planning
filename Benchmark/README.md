@@ -2,7 +2,6 @@
 
 This benchmark is intended to compare **A\***, **RRT**, and **A\*-guided DWA** on the **synthetic scenarios produced by the scenario generator**, not just the six manually defined example scenarios.
 
-> **Version requirement:** The original `Benchmark/benchmark.py` accepts only scenarios 1–6 and **does not support `--scenario-dir`**. The commands below require the generated-scenario-enabled benchmark (`benchmark_updated.py`) installed as `Benchmark/benchmark.py`, **and** a compatible `common.py` whose `scenario(...)` function accepts `scenario_dir`. Merely changing this README does not enable generated scenarios. Check `python Benchmark/benchmark.py --help` before running.
 
 ## Folder layout
 
@@ -121,6 +120,8 @@ The generated-scenario-enabled benchmark writes:
 Benchmark/results_generated/
 ├── raw_results.csv
 ├── summary_results.csv
+├── scenario_labels.csv
+├── training_dataset.csv
 └── graphs/
     └── ... comparison plots ...
 ```
@@ -128,6 +129,22 @@ Benchmark/results_generated/
 `raw_results.csv` contains one row per planner run, including scenario/experiment, algorithm, trial, success, search and validation times, and path metrics. `summary_results.csv` aggregates performance. Graphs compare the algorithms; large generated sets are better interpreted using aggregate plots than one chart per scenario.
 
 **Primary comparison metrics:** success rate, search time, time to valid path, path length, minimum clearance, and turning. The DWA implementation is A*-guided, so its timing can include generating an A* reference path. Compare consistent timing definitions across planners.
+
+### Planner labels and training data
+
+Each input JSON represents one experiment. Vehicle variants of the same road can receive different labels. The benchmark ranks planners with at least one validated success in this order:
+
+1. Higher fraction of successful trials.
+2. Lower median cold time to a valid path across successful trials, including grid build, search, and validation.
+3. Higher mean minimum clearance across successful trials.
+4. Shorter mean path length across successful trials.
+5. Alphabetical algorithm name for an exact tie.
+
+`scenario_labels.csv` records the outcome for each benchmarked experiment and the winning metrics for labeled rows. An experiment receives a blank winner and a status of `no_valid_path`, `planner_error`, or `incomplete` when all trials fail to find a valid path, a trial reports an exception, or an algorithm is missing, respectively.
+
+`training_dataset.csv` contains one row per labeled experiment. Use `best_algorithm` as the classification target and the road, obstacle, and vehicle features as model inputs. The `scenario_file` column points to the original geometry relative to `--scenario-dir`. Use `scenario_id` as the group key for train, validation, and test splits so vehicle variants of the same road stay together. Exclude `experiment_id`, `scenario_id`, and `scenario_file` from tabular model inputs.
+
+Labels reflect the measured runtime on the benchmark machine and the selected planner settings. Use `--repeat-deterministic` with multiple trials to reduce timing noise when generating training labels.
 
 ## Troubleshooting
 
@@ -137,7 +154,7 @@ Benchmark/results_generated/
 - **Planner file not found** — Check `MODULE_PATHS` in `benchmark.py` against actual planner filenames.
 - **All experiments fail** — Confirm the scenario loader understands the generated experiment JSON schema, including vehicle configuration. Inspect the `error` and `failure_reason` fields in `raw_results.csv`.
 
-**Recommended command (after installing compatible benchmark and loader):**
+**Recommended command for generating labeled experiments:**
 
 ```bash
 python Benchmark/benchmark.py --scenario-dir generated/experiments --trials 10 --repeat-deterministic --output Benchmark/results_generated

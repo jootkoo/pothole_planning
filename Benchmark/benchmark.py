@@ -22,8 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 for folder in (ROOT, ROOT/'Benchmark', ROOT/'AStar', ROOT/'RRT', ROOT/'DWA'):
     if str(folder) not in sys.path: sys.path.insert(0,str(folder))
 from common import scenario, available_scenarios
-from geometry_validation import validate_path
 from metrics import calculate_metrics, path_length
+from training_dataset import DATASET_FIELDS, LABEL_FIELDS, build_training_dataset
 
 MODULE_PATHS = {'AStar':'AStar/astar.py','RRT':'RRT/rrt.py','DWA':'DWA/dwa.py'}
 FIELDS = ['algorithm','scenario','scenario_name','trial','seed','success','failure_reason',
@@ -73,12 +73,12 @@ def run_trial(algorithm,module,sid,trial,seed,iterations,dwa_steps,resolution,fi
         # inside the timing window. Endpoint checks are common and cheap, and failures are explicit.
         endpoints_ok=bool(path) and math.dist(path[0][:2],start)<=0.70 and math.dist(path[-1][:2],goal)<=0.70
         if path and endpoints_ok:
-            row['success']=1
             t=time.perf_counter()
             row.update(calculate_metrics(path,road))
             row['metric_computation_ms']=(time.perf_counter()-t)*1000
             row['time_to_valid_path_ms']=row['cold_total_ms']
             row['time_to_valid_path_warm_ms']=row['warm_total_ms']
+            row['success']=1
         else:
             row['failure_reason']='no_validated_path' if not path else 'endpoint_tolerance_failed'
             row['metric_computation_ms']=0.0
@@ -102,12 +102,14 @@ def median(values):
 
 def summarize(rows):
     grouped={}
-    for row in rows: grouped.setdefault((row['algorithm'],row['scenario'],row['scenario_name']),[]).append(row)
+    for row in rows: grouped.setdefault((row['algorithm'],row['scenario']),[]).append(row)
     out=[]
-    for (alg,sid,name),group in sorted(grouped.items()):
+    for (alg,sid),group in sorted(grouped.items()):
+        name=next((row['scenario_name'] for row in group if row['scenario_name']),None)
         good=[r for r in group if r['success']]
         record=dict(algorithm=alg,scenario=sid,scenario_name=name,trials=len(group),successful_trials=len(good),
-                    success_rate_pct=100*len(good)/len(group),effort_unit=group[0]['effort_unit'])
+                    success_rate_pct=100*len(good)/len(group),effort_unit=group[0]['effort_unit'],
+                    error_trials=sum(bool(r['error']) for r in group))
         for key in ('grid_build_ms','search_ms','validation_ms','warm_total_ms','cold_total_ms','effort',
                     'validation_checks','validated_candidates','rejected_candidates'):
             record['mean_'+key+'_all']=mean(r[key] for r in group)
@@ -141,7 +143,8 @@ def read_experiment_metadata(path):
                     found=walk(v)
                     if found is not None: return found
             return None
-        return walk(meta) or walk(obj)
+        found=walk(meta)
+        return found if found is not None else walk(obj)
     stem=path.stem
     scenario_id=lookup({'scenario_id','base_scenario_id'})
     vehicle_id=lookup({'vehicle_id','vehicle_type','vehicle_class'})
@@ -150,10 +153,16 @@ def read_experiment_metadata(path):
         scenario_id=match.group(1) if match else stem
     if vehicle_id is None and stem.startswith(str(scenario_id)+'_'):
         vehicle_id=stem[len(str(scenario_id))+1:]
+    generator_meta=obj.get('metadata')
+    generator_meta=generator_meta if isinstance(generator_meta,dict) else {}
+    road_meta=generator_meta.get('road')
+    traffic_meta=generator_meta.get('traffic')
     return dict(scenario_id=scenario_id,vehicle_id=vehicle_id,
-                road_type=lookup({'road_type','road_geometry','road_geometry_type'}),
+                road_type=lookup({'road_type','road_geometry','road_geometry_type'})
+                or (road_meta.get('type') if isinstance(road_meta,dict) else None),
                 pothole_density=lookup({'pothole_density','pothole_count_category'}),
-                traffic_density=lookup({'traffic_density','traffic_level'}))
+                traffic_density=lookup({'traffic_density','traffic_level'})
+                or (traffic_meta.get('requested_level') if isinstance(traffic_meta,dict) else None))
 
 
 def plot_summary(summary,directory,max_individual=20):
@@ -249,14 +258,17 @@ def main():
     if not args.scenario_dir.is_dir():
         parser.error(f'Scenario directory not found: {args.scenario_dir}')
     args.scenarios=args.scenarios if args.scenarios is not None else sorted(p.stem for p in args.scenario_dir.glob('*.json'))
+    args.scenarios=list(dict.fromkeys(sid.removesuffix('.json') for sid in args.scenarios))
     if not args.scenarios:
         parser.error(f'No scenario JSON files found in {args.scenario_dir}')
     modules={name:load_module(name,path) for name,path in MODULE_PATHS.items()}
     args.output.mkdir(parents=True,exist_ok=True)
     graphs=args.output/'graphs';graphs.mkdir(exist_ok=True)
     rows=[]
+    metadata_by_scenario={}
     for sid in args.scenarios:
-        metadata=read_experiment_metadata(args.scenario_dir/(sid if sid.endswith('.json') else sid+'.json'))
+        metadata=read_experiment_metadata(args.scenario_dir/(sid+'.json'))
+        metadata_by_scenario[sid]=metadata
         for alg in MODULE_PATHS:
             count=args.trials if alg=='RRT' or args.repeat_deterministic else 1
             for trial in range(count):
@@ -269,6 +281,12 @@ def main():
     summary=summarize(rows)
     write_csv(args.output/'raw_results.csv',rows,FIELDS)
     write_csv(args.output/'summary_results.csv',summary,list(summary[0]) if summary else [])
+    labels, dataset=build_training_dataset(
+        args.scenario_dir, metadata_by_scenario, summary, MODULE_PATHS
+    )
+    write_csv(args.output/'scenario_labels.csv',labels,LABEL_FIELDS)
+    write_csv(args.output/'training_dataset.csv',dataset,DATASET_FIELDS)
+    print(f'Saved {len(dataset)} labeled experiments out of {len(args.scenarios)}',flush=True)
     plot_summary(summary,graphs)
     plot_grouped(rows,graphs)
     print('Saved:',args.output.resolve())
