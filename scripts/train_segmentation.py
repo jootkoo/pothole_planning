@@ -20,7 +20,7 @@ import torch
 from torch.utils.data import DataLoader, Subset
 
 from data.potmix import DEFAULT_POTMIX_ROOT, PotMixDataset
-from models.potnet_decoder import DEFAULT_DECODER_CHANNELS, PotNetSegmentation
+from models.potnet_decoder import DECODER_MODES, DEFAULT_DECODER_CHANNELS, PotNetSegmentation
 from training.segmentation import (
     BinarySegmentationLoss, evaluate, overfit_passed, save_checkpoint,
     select_overfit_items, train_batch, train_epoch,
@@ -67,6 +67,7 @@ def build_parser():
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--dice-weight", type=float, default=1.0)
     parser.add_argument("--decoder-channels", type=int, nargs=6, default=DEFAULT_DECODER_CHANNELS)
+    parser.add_argument("--decoder-mode", choices=DECODER_MODES, default="legacy")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--workers", type=int, default=0)
@@ -110,6 +111,8 @@ def main(argv=None):
         "dropout_after_conv5": args.dropout_after_conv5,
         "decoder_channels": tuple(args.decoder_channels),
     }
+    if args.decoder_mode != "legacy":
+        model_config["decoder_mode"] = args.decoder_mode
     # Constructor validation also checks the explicitly chosen dropout rates.
     model = PotNetSegmentation(**model_config).to(device)
     criterion = BinarySegmentationLoss(args.dice_weight)

@@ -9,26 +9,29 @@ we can eventually label individual pixels as pothole or background.
 
 There are three main pieces in this file:
 
-1. _UpsampleAndFuse is one rebuilding stage. It enlarges a small feature map,
-   joins it with an earlier encoder map (a "skip connection"), and applies
-   two learned convolutions to combine the information. Earlier maps keep
-   spatial detail that the small, deep maps alone cannot preserve.
-2. PotNetDecoder runs six of those stages, from the smallest maps toward
-   the full image size. A final 1x1 convolution produces one score per pixel.
+1. Each rebuilding stage enlarges the decoder map and combines it with an
+   earlier encoder map (a "skip connection"). These skips carry fine spatial
+   detail. The legacy stage concatenates channels and refines them with two
+   convolutions and ReLUs. The residual stage uses learned 1x1 projections to
+   match channel counts, adds the maps, then learns a correction with ReLU.
+   The summed map can continue to the next stage even if that ReLU is inactive.
+2. PotNetDecoder runs six stages from the smallest maps toward the full image
+   size. A final 1x1 convolution produces one score per pixel.
 3. PotNetSegmentation connects the existing encoder and this decoder into
    one trainable model: RGB image -> encoder -> decoder -> pixel scores.
 
 Tensors use (N, C, H, W): batch size, channels, height, and width. A channel
-is one feature map. The final output is (N, 1, H, W), with one raw score,
-called a logit, for every pixel. A logit is not yet a probability. Training
-uses these scores directly with BCEWithLogitsLoss. For inference, sigmoid
-turns them into probabilities, and a chosen threshold turns them into a mask.
+is one feature map. The final output is (N, 1, H, W), with one raw logit
+for every pixel. Training uses logits directly with BCEWithLogitsLoss.
+For inference, sigmoid maps logits to scores in [0, 1], and a threshold
+turns those scores into a binary mask.
 
-The sizes of the stages, skip choices, and convolutions below are our own
-segmentation baseline. They are not a decoder reported in the PotNet paper.
-The paper-based encoder keeps its seven convolutions and all six pools.
-Both parts must be trained on image/mask pairs to learn useful predictions.
+The segmentation decoder is project-designed. The paper-based encoder keeps
+its seven convolutions and all six pools. Both parts learn from image/mask
+pairs. See models/README.md for the sources behind the residual stage.
 '''
+
+from math import gcd
 
 import torch
 # Tensor represents a grid of numbers. nn provides trainable network layers.
@@ -42,6 +45,7 @@ from .potnet_encoder import PotNetEncoder, PotNetFeatures
 # Number of feature maps each rebuilding stage produces, deepest to shallowest.
 # These are configurable project choices, not settings taken from the paper.
 DEFAULT_DECODER_CHANNELS = (128, 96, 64, 48, 32, 16)
+DECODER_MODES = ("legacy", "residual")
 
 
 class _UpsampleAndFuse(nn.Module):
@@ -78,8 +82,35 @@ class _UpsampleAndFuse(nn.Module):
         return self.refine(torch.cat((x, skip), dim=1))
 
 
+class _ResidualUpsampleAndFuse(nn.Module):
+    """Add aligned decoder and encoder maps, then learn a spatial correction."""
+
+    def __init__(self, in_channels: int, skip_channels: int, out_channels: int):
+        super().__init__()
+        # 1x1 convolutions mix channels without changing height or width.
+        # Project the decoder map at its smaller resolution to save work.
+        self.context_projection = nn.Conv2d(in_channels, out_channels, 1, bias=False)
+        self.skip_projection = nn.Conv2d(skip_channels, out_channels, 1, bias=False)
+        self.refine = nn.Sequential(
+            nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False),
+            # Normalize groups within each example, independently of batch size.
+            # The group count must divide the chosen stage width.
+            nn.GroupNorm(gcd(8, out_channels), out_channels),
+            nn.ReLU(inplace=False),
+            nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False),
+        )
+
+    def forward(self, x: Tensor, skip: Tensor) -> Tensor:
+        x = self.context_projection(x)
+        x = F.interpolate(x, size=skip.shape[-2:], mode="bilinear", align_corners=False)
+        # Both inputs now have shape (N, out_channels, H_skip, W_skip).
+        fused = x + self.skip_projection(skip)
+        # The first term carries values and gradients around the ReLU branch.
+        return fused + self.refine(fused)
+
+
 class PotNetDecoder(nn.Module):
-    """Six upsample/concatenate/refine stages and a one-channel logits head.
+    """Six upsample/fusion stages and a one-channel logits head.
 
     Use conv7 at stride32, then conv5/4/3/2/1 at strides16/8/4/2/1.
     conv6 already feeds conv7 and shares its size, so it is not another scale.
@@ -90,13 +121,17 @@ class PotNetDecoder(nn.Module):
     # conv6 and conv7 have the same height/width: conv6 already feeds conv7.
     skip_keys = ("conv7", "conv5", "conv4", "conv3", "conv2", "conv1")
 
-    def __init__(self, channels: tuple[int, ...] = DEFAULT_DECODER_CHANNELS):
+    def __init__(
+        self, channels: tuple[int, ...] = DEFAULT_DECODER_CHANNELS, *, mode: str = "legacy",
+    ):
         super().__init__()
         # Require one positive channel count for each of the six stages.
         if len(channels) != 6 or any(
             isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in channels
         ):
             raise ValueError("Decoder channels must contain six positive integers.")
+        if mode not in DECODER_MODES:
+            raise ValueError(f"Decoder mode must be one of {DECODER_MODES}.")
         # Channel counts of conv7, conv5, conv4, conv3, conv2, and conv1.
         skips = (100, 150, 200, 200, 250, 250)
         # The first stage receives the encoder's 100-channel final output.
@@ -104,8 +139,9 @@ class PotNetDecoder(nn.Module):
         inputs = (100,) + tuple(channels[:-1])
         # ModuleList registers every stage with PyTorch. This makes all stage
         # weights visible to model.parameters(), the optimizer, and checkpoints.
+        stage_type = _UpsampleAndFuse if mode == "legacy" else _ResidualUpsampleAndFuse
         self.stages = nn.ModuleList(
-            _UpsampleAndFuse(cin, skip, cout)
+            stage_type(cin, skip, cout)
             for cin, skip, cout in zip(inputs, skips, channels)
         )
         # A 1x1 convolution combines channels at each pixel into ONE pothole
@@ -129,6 +165,7 @@ class PotNetSegmentation(nn.Module):
         self, *, dropout_after_conv3: float, dropout_after_conv5: float,
         decoder_channels: tuple[int, ...] = DEFAULT_DECODER_CHANNELS,
         bn_eps: float = 1e-5, bn_momentum: float = 0.1,
+        decoder_mode: str = "legacy",
     ):
         super().__init__()
         # Both dropout probabilities must be chosen explicitly because they
@@ -140,7 +177,7 @@ class PotNetSegmentation(nn.Module):
         )
         # The two modules become children of one model, so a single optimizer
         # can update both parts during end-to-end training.
-        self.decoder = PotNetDecoder(decoder_channels)
+        self.decoder = PotNetDecoder(decoder_channels, mode=decoder_mode)
 
     def forward(self, images: Tensor) -> Tensor:
         # Ask for intermediate maps as well as the deepest encoder output.

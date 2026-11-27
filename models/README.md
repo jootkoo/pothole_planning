@@ -9,7 +9,7 @@ and now has beginner comments throughout. The [training guide](../training/READM
 covers real weight updates, checkpoints, the completed four-image diagnostic,
 and desktop CUDA setup.
 
-## New decoder design
+## Legacy decoder
 
 The decoder is **our baseline design**, not part of the PotNet paper.
 The encoder's seven convolutions, six pools, operation order, and feature
@@ -37,6 +37,42 @@ Widths are configurable with a six-element `decoder_channels` tuple.
 No BN, dropout, attention, or residual blocks are added in the decoder.
 PyTorch defaults initialize all modules. These are project choices requiring
 evaluation, not paper-reported settings or demonstrated improvements.
+
+## Residual decoder
+
+The handoff's five-epoch weighted-loss run measured an inactive stage 5 ReLU
+and zero gradients in encoder convolutions 2 through 7 on the fixed training
+probe. The residual decoder gives deep features a route around the refinement
+ReLU at every scale. It uses the same skip maps, output widths, and interpolation
+as the legacy decoder.
+
+- A learned 1×1 projection maps the coarse tensor to the stage width before
+  bilinear resizing. A separate 1×1 projection maps the encoder skip to the same
+  width. The decoder adds the two tensors elementwise, avoiding a wide
+  concatenation at image resolution. This adapts the top-down and lateral
+  fusion in [Feature Pyramid Networks](https://arxiv.org/abs/1612.03144).
+- Two 3×3 convolutions learn a correction to the fused tensor. GroupNorm and
+  ReLU sit between them, and the decoder adds the correction to the fused
+  tensor without an activation after the addition. The identity route within
+  each refinement follows [Identity Mappings in Deep Residual Networks](https://arxiv.org/abs/1603.05027).
+  [Group Normalization](https://arxiv.org/abs/1803.08494) explains the choice of
+  normalization independent of batch size. Up to eight channel groups are
+  used, chosen by the greatest common divisor of eight and the stage width.
+
+Use `decoder_mode="residual"` when constructing `PotNetSegmentation`, or pass
+`--decoder-mode residual` to the existing trainer. Residual checkpoints record
+that choice in `model_config`. Earlier `feature_extractor` checkpoints load
+into the legacy decoder through the same
+`PotNetSegmentation(**checkpoint["model_config"])` constructor. All layers use
+PyTorch's fresh initialization for a new run.
+
+The production-size, four-image learning check uses training samples only.
+Run it from the project root with the official Pothole Mix dataset present.
+Set `--data-root` to the directory containing the split folders.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.train_segmentation --mode overfit --decoder-mode residual --device cuda --data-root potmix-dataset/pothole-mix --height 256 --width 256 --batch-size 4 --dropout-after-conv3 0.2 --dropout-after-conv5 0.3 --lr 0.001 --seed 0 --steps 400 --output runs/residual_overfit_256
+```
 
 ## Use the complete model
 

@@ -130,7 +130,8 @@ def test_overfit_selection_contains_positive_and_negative_targets():
         select_overfit_items(samples[:2], 2)
 
 
-def test_train_cli_uses_separate_validation_and_never_testing(tmp_path, monkeypatch):
+@pytest.mark.parametrize("decoder_mode", ["legacy", "residual"])
+def test_train_cli_uses_separate_validation_and_never_testing(tmp_path, monkeypatch, decoder_mode):
     import scripts.train_segmentation as script
     from data.potmix import PotMixDataset
 
@@ -150,15 +151,26 @@ def test_train_cli_uses_separate_validation_and_never_testing(tmp_path, monkeypa
         return PotMixDataset(root, split, image_size)
     monkeypatch.setattr(script, "PotMixDataset", tracked)
     output = tmp_path / "run"
+    decoder_args = ["--decoder-mode", decoder_mode] if decoder_mode == "residual" else []
     code = main(["--mode", "train", "--data-root", str(root), "--output", str(output),
                  "--dropout-after-conv3", "0", "--dropout-after-conv5", "0",
                  "--epochs", "1", "--train-limit", "1", "--val-limit", "1",
-                 "--threads", "2"])
+                 "--threads", "2", *decoder_args])
     assert code == 0 and opened == ["training", "validation"]
     summary = json.loads((output / "summary.json").read_text())
     assert summary["test_split_used"] is False and summary["position"] == 1
     assert "validation" in summary["evaluation_split"]
     assert (output / "best.pt").is_file() and (output / "last.pt").is_file()
+    if decoder_mode == "residual":
+        checkpoint = torch.load(output / "last.pt", map_location="cpu", weights_only=True)
+        assert checkpoint["model_config"]["decoder_mode"] == decoder_mode
+        model = PotNetSegmentation(**checkpoint["model_config"]).eval()
+        model.load_state_dict(checkpoint["model_state"])
+        with torch.inference_mode():
+            item = PotMixDataset(root, "validation", (64, 64))[0]
+            logits = model(item["image"].unsqueeze(0))
+            assert logits.shape == (1, 1, 64, 64)
+            assert torch.isfinite(logits).all()
 
 
 def test_explicit_cuda_request_fails_before_training_if_cuda_is_unavailable(tmp_path, monkeypatch):

@@ -15,9 +15,11 @@ def small_cpu_thread_pool():
     torch.set_num_threads(previous)
 
 
-def make_model():
+def make_model(decoder_mode="legacy"):
     # Test choices; not settings attributed to the paper.
-    return PotNetSegmentation(dropout_after_conv3=0.0, dropout_after_conv5=0.0)
+    return PotNetSegmentation(
+        dropout_after_conv3=0.0, dropout_after_conv5=0.0, decoder_mode=decoder_mode,
+    )
 
 
 @pytest.mark.parametrize("size", [(64, 64), (65, 67), (128, 192)])
@@ -31,8 +33,9 @@ def test_logits_match_original_input_dimensions(size):
     assert sum(isinstance(m, nn.MaxPool2d) for m in model.encoder.modules()) == 6
 
 
-def test_decoder_uses_six_skip_scales_and_returns_raw_logits():
-    model = make_model().eval()
+@pytest.mark.parametrize("decoder_mode", ["legacy", "residual"])
+def test_decoder_uses_six_skip_scales_and_returns_raw_logits(decoder_mode):
+    model = make_model(decoder_mode).eval()
     seen = []
     handles = [stage.register_forward_pre_hook(lambda _m, inputs: seen.append(inputs[1].shape[1:]))
                for stage in model.decoder.stages]
@@ -40,12 +43,41 @@ def test_decoder_uses_six_skip_scales_and_returns_raw_logits():
         # A fixed head outside [0,1] proves forward does not apply sigmoid.
         model.decoder.head.weight.zero_()
         model.decoder.head.bias.fill_(2.0)
-        logits = model(torch.randn(1, 3, 64, 64))
+        logits = model(torch.randn(1, 3, 65, 67))
     for handle in handles:
         handle.remove()
     assert seen == [(100, 2, 2), (150, 4, 4), (200, 8, 8),
-                    (200, 16, 16), (250, 32, 32), (250, 64, 64)]
+                    (200, 16, 16), (250, 32, 33), (250, 65, 67)]
+    assert logits.shape == (1, 1, 65, 67)
     assert torch.all(logits == 2.0)
+
+
+def test_residual_decoder_uses_bottleneck_and_skips_with_inactive_relu():
+    from models import PotNetFeatures
+
+    # Odd widths also exercise the group count selection in refinement.
+    torch.manual_seed(0)
+    decoder = PotNetDecoder((17, 15, 13, 11, 9, 7), mode="residual")
+    bottleneck = torch.randn(1, 100, 1, 1, requires_grad=True)
+    skips = {
+        key: torch.randn(1, channels, size, size + 1, requires_grad=True)
+        for key, channels, size in zip(decoder.skip_keys, (100, 150, 200, 200, 250, 250),
+                                       (2, 4, 8, 16, 32, 64))
+    }
+    with torch.no_grad():
+        for stage in decoder.stages:
+            # Zero the input to GroupNorm, then use its bias to close the ReLU.
+            stage.refine[0].weight.zero_()
+            stage.refine[1].bias.fill_(-1)
+
+    logits = decoder(PotNetFeatures(output=bottleneck, blocks={}, skips=skips))
+    logits.square().mean().backward()
+    for feature in (bottleneck, *skips.values()):
+        assert feature.grad is not None
+        assert torch.isfinite(feature.grad).all()
+        assert torch.count_nonzero(feature.grad) > 0
+    for stage in decoder.stages:
+        assert torch.count_nonzero(stage.refine[0].weight.grad) == 0
 
 
 def test_binary_loss_backpropagates_through_encoder_and_decoder():
