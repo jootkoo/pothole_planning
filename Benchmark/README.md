@@ -96,6 +96,8 @@ python Benchmark/benchmark.py \
 
 `--scenarios` accepts **filename stems**, not the old numeric IDs. Omit it to run all JSON files in the chosen directory.
 
+To select a vehicle across all generated experiments, use `--scenario-dir generated/experiments --vehicle compact`. Vehicle IDs are matched case-insensitively.
+
 ## 5. Optional planning parameters
 
 ```bash

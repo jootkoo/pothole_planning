@@ -277,6 +277,7 @@ def main():
     parser.add_argument('--trials',type=int,default=10,help='RRT trials; use --repeat-deterministic for all planners')
     parser.add_argument('--repeat-deterministic',action='store_true')
     parser.add_argument('--scenarios',nargs='+',default=None,help='Scenario IDs/stems; default discovers all JSON in --scenario-dir')
+    parser.add_argument('--vehicle',help='Only benchmark experiments with this vehicle ID (e.g. compact)')
     parser.add_argument('--seed',type=int,default=42)
     parser.add_argument('--rrt-iterations',type=int,default=12000)
     parser.add_argument('--dwa-steps',type=int,default=550)
@@ -294,15 +295,19 @@ def main():
     args.scenarios=list(dict.fromkeys(sid.removesuffix('.json') for sid in args.scenarios))
     if not args.scenarios:
         parser.error(f'No scenario JSON files found in {args.scenario_dir}')
+    metadata_by_scenario={}
+    for sid in args.scenarios:
+        metadata=read_experiment_metadata(args.scenario_dir/(sid+'.json'))
+        if args.vehicle is None or str(metadata.get('vehicle_id', '')).casefold()==args.vehicle.casefold():
+            metadata_by_scenario[sid]=metadata
+    if not metadata_by_scenario:
+        parser.error(f'No experiments matched vehicle {args.vehicle!r} in {args.scenario_dir}')
     modules={name:load_module(name,path) for name,path in MODULE_PATHS.items()}
     args.output.mkdir(parents=True,exist_ok=True)
     graphs=args.output/'graphs'
     rows=[]
-    metadata_by_scenario={}
-    for sid in args.scenarios:
+    for sid,metadata in metadata_by_scenario.items():
         experiment=ExperimentGrids(sid,args.scenario_dir)
-        metadata=read_experiment_metadata(args.scenario_dir/(sid+'.json'))
-        metadata_by_scenario[sid]=metadata
         for alg in MODULE_PATHS:
             count=args.trials if alg=='RRT' or args.repeat_deterministic else 1
             for trial in range(count):
@@ -321,7 +326,7 @@ def main():
     )
     write_csv(args.output/'scenario_labels.csv',labels,LABEL_FIELDS)
     write_csv(args.output/'training_dataset.csv',dataset,DATASET_FIELDS)
-    print(f'Saved {len(dataset)} labeled experiments out of {len(args.scenarios)}',flush=True)
+    print(f'Saved {len(dataset)} labeled experiments out of {len(metadata_by_scenario)}',flush=True)
     if not args.no_plots:
         plot_summary(summary,graphs)
         plot_grouped(rows,graphs)
