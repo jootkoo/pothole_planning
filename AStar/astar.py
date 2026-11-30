@@ -17,13 +17,13 @@ from geometry_validation import validate_path
 
 
 class AStarPlanner:
-    def __init__(self, road, resolution=0.25, traffic_weight=5.0):
+    def __init__(self, road, resolution=0.25, traffic_weight=5.0, *, grid=None):
         self.road = road
         self.resolution = resolution
         self.traffic_weight = traffic_weight
         # One-time precomputation; excluded from search time, reported separately.
         began = time.perf_counter()
-        self.grid = PlanningGrid(road, resolution)
+        self.grid = grid if grid is not None else PlanningGrid(road, resolution)
         self.grid_build_ms = (time.perf_counter() - began) * 1000
 
     def plan(self, start, goal):

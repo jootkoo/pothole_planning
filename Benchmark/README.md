@@ -54,6 +54,9 @@ The benchmark automatically discovers every `*.json` file directly in `generated
 - `--trials 10`: 10 RRT trials per experiment with different seeds.
 - `--repeat-deterministic`: also run A* and DWA 10 times per experiment (otherwise they run once each).
 - `--output`: where CSV summaries and graphs are saved.
+- `--no-plots`: write the CSVs and skip plotting for bulk dataset runs.
+
+Each experiment builds its shared planning grid and DWA distance grid once, then reuses them across trials. The CSV reports the measured one-time grid costs as part of each planner's estimated cold time, so caching does not remove setup costs from the winner rule.
 
 **Example run count:** 1,000 road scenarios × 4 vehicle configurations × 3 algorithms × 10 trials = **120,000 planner runs**, assuming the generator produced 4,000 experiment JSON files and the benchmark loads each vehicle configuration correctly.
 

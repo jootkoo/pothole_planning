@@ -23,6 +23,7 @@ for folder in (ROOT, ROOT/'Benchmark', ROOT/'AStar', ROOT/'RRT', ROOT/'DWA'):
     if str(folder) not in sys.path: sys.path.insert(0,str(folder))
 from common import scenario, available_scenarios
 from metrics import calculate_metrics, path_length
+from planning_grid import PlanningGrid
 from training_dataset import DATASET_FIELDS, LABEL_FIELDS, build_training_dataset
 
 MODULE_PATHS = {'AStar':'AStar/astar.py','RRT':'RRT/rrt.py','DWA':'DWA/dwa.py'}
@@ -41,29 +42,60 @@ def load_module(name, relative):
     spec.loader.exec_module(mod)
     return mod
 
-def run_trial(algorithm,module,sid,trial,seed,iterations,dwa_steps,resolution,field_resolution,scenario_dir=None,metadata=None):
+class ExperimentGrids:
+    """Keep grid builds and their cold costs scoped to one experiment."""
+
+    def __init__(self, sid, scenario_dir):
+        self.sid = sid
+        self.scenario_dir = scenario_dir
+        self.scenario_data = None
+        self.grids = {}
+
+    def load_scenario(self):
+        if self.scenario_data is None:
+            self.scenario_data = scenario(self.sid, scenario_dir=self.scenario_dir)
+        return self.scenario_data
+
+    def get_grid(self, resolution, with_distance=False):
+        key = (resolution, with_distance)
+        if key not in self.grids:
+            road, _, _, _ = self.load_scenario()
+            began = time.perf_counter()
+            grid = PlanningGrid(road, resolution, with_distance=with_distance)
+            self.grids[key] = grid, (time.perf_counter() - began) * 1000
+        return self.grids[key]
+
+
+def run_trial(algorithm,module,sid,trial,seed,iterations,dwa_steps,resolution,field_resolution,
+              scenario_dir=None,metadata=None,experiment=None):
     row={k:None for k in FIELDS}
     row.update(algorithm=algorithm,scenario=sid,trial=trial,seed=seed if algorithm=='RRT' else None,
                success=0, failure_reason='',error='',validation_checks=0,validated_candidates=0,rejected_candidates=0)
     if metadata:
         row.update({k: metadata.get(k) for k in ('scenario_id','vehicle_id','road_type','pothole_density','traffic_density')})
     try:
-        road,start,goal,name=scenario(sid, scenario_dir=scenario_dir)
+        if experiment is None:
+            experiment = ExperimentGrids(sid, scenario_dir)
+        road,start,goal,name=experiment.load_scenario()
         row['scenario_name']=name
+        grid, grid_build_ms = experiment.get_grid(resolution)
         if algorithm=='AStar':
-            planner=module.AStarPlanner(road,resolution=resolution)
+            planner=module.AStarPlanner(road,resolution=resolution,grid=grid)
             path,_,effort=planner.plan(start,goal)
             row['effort_unit']='expanded_nodes'
         elif algorithm=='RRT':
-            planner=module.RRTPlanner(road,seed=seed,max_iterations=iterations,resolution=resolution)
+            planner=module.RRTPlanner(road,seed=seed,max_iterations=iterations,resolution=resolution,grid=grid)
             path,_,effort=planner.plan(start,goal)
             row['effort_unit']='iterations'
         else:
-            planner=module.DWAPlanner(road,planning_resolution=resolution,field_resolution=field_resolution)
+            local_grid, local_build_ms = experiment.get_grid(field_resolution, with_distance=True)
+            grid_build_ms += local_build_ms
+            planner=module.DWAPlanner(road,planning_resolution=resolution,field_resolution=field_resolution,
+                                      global_grid=grid,local_grid=local_grid)
             path,reference,_,effort=planner.plan(start,goal,max_steps=dwa_steps)
             row['effort_unit']='control_steps'
             row['reference_path_length_m']=path_length(reference)
-        row.update(effort=effort,grid_build_ms=planner.grid_build_ms,search_ms=planner.search_ms,
+        row.update(effort=effort,grid_build_ms=grid_build_ms,search_ms=planner.search_ms,
                    validation_ms=planner.validation_ms,validation_checks=getattr(planner,'validation_checks',0),
                    validated_candidates=getattr(planner,'validated_candidates',int(path is not None)),
                    rejected_candidates=getattr(planner,'rejected_exact',0))
@@ -251,6 +283,7 @@ def main():
     parser.add_argument('--resolution',type=float,default=0.25)
     parser.add_argument('--field-resolution',type=float,default=0.10)
     parser.add_argument('--output',type=Path,default=ROOT/'Benchmark'/'results')
+    parser.add_argument('--no-plots',action='store_true',help='Write CSV outputs only')
     parser.add_argument("--scenario-dir", type=Path, default=ROOT / "scenarios", help="Directory containing scenario or experiment JSON files")
     args=parser.parse_args()
     if min(args.trials,args.rrt_iterations,args.dwa_steps)<=0 or min(args.resolution,args.field_resolution)<=0:
@@ -263,17 +296,19 @@ def main():
         parser.error(f'No scenario JSON files found in {args.scenario_dir}')
     modules={name:load_module(name,path) for name,path in MODULE_PATHS.items()}
     args.output.mkdir(parents=True,exist_ok=True)
-    graphs=args.output/'graphs';graphs.mkdir(exist_ok=True)
+    graphs=args.output/'graphs'
     rows=[]
     metadata_by_scenario={}
     for sid in args.scenarios:
+        experiment=ExperimentGrids(sid,args.scenario_dir)
         metadata=read_experiment_metadata(args.scenario_dir/(sid+'.json'))
         metadata_by_scenario[sid]=metadata
         for alg in MODULE_PATHS:
             count=args.trials if alg=='RRT' or args.repeat_deterministic else 1
             for trial in range(count):
                 seed=args.seed+sum(ord(c) for c in sid)*1000+trial
-                row=run_trial(alg,modules[alg],sid,trial+1,seed,args.rrt_iterations,args.dwa_steps,args.resolution,args.field_resolution,args.scenario_dir,metadata)
+                row=run_trial(alg,modules[alg],sid,trial+1,seed,args.rrt_iterations,args.dwa_steps,
+                              args.resolution,args.field_resolution,metadata=metadata,experiment=experiment)
                 rows.append(row)
                 print(f'{alg:5} | {sid:15} | {trial+1:2} | {"PASS" if row["success"] else "FAIL"} | '
                       f'grid={row["grid_build_ms"]} search={row["search_ms"]} validation={row["validation_ms"]} '
@@ -287,8 +322,9 @@ def main():
     write_csv(args.output/'scenario_labels.csv',labels,LABEL_FIELDS)
     write_csv(args.output/'training_dataset.csv',dataset,DATASET_FIELDS)
     print(f'Saved {len(dataset)} labeled experiments out of {len(args.scenarios)}',flush=True)
-    plot_summary(summary,graphs)
-    plot_grouped(rows,graphs)
+    if not args.no_plots:
+        plot_summary(summary,graphs)
+        plot_grouped(rows,graphs)
     print('Saved:',args.output.resolve())
 
 if __name__=='__main__': main()

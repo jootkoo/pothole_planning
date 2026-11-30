@@ -83,14 +83,14 @@ def grid_segment_free(grid, a, b):
 
 class RRTPlanner:
     def __init__(self, road: Road, step_size=0.8, goal_bias=0.15,
-                 max_iterations=12000, seed=42, resolution=0.25):
+                 max_iterations=12000, seed=42, resolution=0.25, *, grid=None):
         self.road = road
         self.step_size = step_size
         self.goal_bias = goal_bias
         self.max_iterations = max_iterations
         self.rng = random.Random(seed)
         began = time.perf_counter()
-        self.grid = PlanningGrid(road, resolution=resolution)
+        self.grid = grid if grid is not None else PlanningGrid(road, resolution=resolution)
         self.grid_build_ms = (time.perf_counter() - began) * 1000
         self.rejected_exact = 0
 

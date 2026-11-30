@@ -41,12 +41,13 @@ def advance(state, speed, steer, dt):
 
 
 class DWAPlanner:
-    def __init__(self, road: Road, planning_resolution=0.25, field_resolution=0.10):
+    def __init__(self, road: Road, planning_resolution=0.25, field_resolution=0.10,
+                 *, global_grid=None, local_grid=None):
         self.road = road
         self.planning_resolution = planning_resolution
         began = time.perf_counter()
-        self.global_grid = PlanningGrid(road, planning_resolution)
-        self.local_grid = PlanningGrid(road, field_resolution, with_distance=True)
+        self.global_grid = global_grid if global_grid is not None else PlanningGrid(road, planning_resolution)
+        self.local_grid = local_grid if local_grid is not None else PlanningGrid(road, field_resolution, with_distance=True)
         self.grid_build_ms = (time.perf_counter() - began) * 1000
 
     def local_step(self, state, target):
