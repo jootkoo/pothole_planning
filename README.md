@@ -2,14 +2,18 @@
 
 The seven-convolution encoder follows Table 2 of Dewangan and Sahu (2021), [*PotNet: Pothole detection for autonomous vehicle system using convolutional neural network*](https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/ell2.12062), retaining all six original pools. A project-designed decoder converts its features into one raw pothole score per pixel. The binary Pothole Mix loader, training/validation loop, pixel metrics, and checkpoint saving are implemented. Stereo processing and planning remain later milestones.
 
-## Current segmentation milestone
+## Current segmentation checkpoint
 
-- [training/README.md](training/README.md): training commands, completed learning diagnostic, saved weights, and desktop CUDA setup.
-- [models/README.md](models/README.md): decoder design choices, usage, and commands.
-- [data/README.md](data/README.md): verified dataset layout, label mapping, preprocessing, and split counts.
-- Tests: **61 passed, 1 CUDA test skipped** on this CPU-only machine. The training tests were also rerun after the final preview/progress changes: **11 passed, 1 CUDA test skipped**.
-- A four-image 64×64 training-subset diagnostic passed at update160: IoU0.918848, Dice0.957708, loss reduced from1.675878 to0.055940. Each positive image reached IoU>=0.90 and both negative masks had zero false positives. Saved weights reload and reproduce the result.
-- These numbers measure memorization of four training images. A full dataset experiment and final held-out testing have not run. The existing `check_segmentation` command still performs a forward/backward check without optimizer updates.
+The calibrated PotNet-256 checkpoint reached **0.4455 IoU** on the full
+496-image Pothole Mix validation split. On the 180 Pothole-600 images within
+that split, the same checkpoint reached **0.5959 at 256 x 256** and
+**0.4888 at 400 x 400**. Both input sizes were scored against the same
+256 x 256 masks at the 0.50 cutoff.
+
+- [Trained checkpoint](checkpoints/potnet_potmix256.pt) and [validation metrics](checkpoints/potnet_potmix256_metrics.json)
+- [Evaluation and reproduction commands](training/README.md#reproduce-the-published-checkpoint)
+- [PotNet issues and fixes](POTNET_ISSUES_AND_FIXES.md)
+- [Decoder design](models/README.md) and [dataset setup](data/README.md)
 
 ## Training and the desktop GPU
 
@@ -21,7 +25,9 @@ Start with a fresh tiny-set learning check:
 
 Choose a new output directory for each run. Completed diagnostic artifacts are in `runs/overfit_4x64_v1/`, including `before.png`, `after.png`, `history.csv`, `best.pt`, `last.pt`, and `summary.json`. These weights are a sanity-check result rather than a generally trained pothole detector.
 
-The desktop's graphics card will be checked later. A Ryzen5 describes its CPU, and 32–64GB describes system RAM; CUDA needs a supported NVIDIA GPU with its own VRAM. Create a new CUDA-enabled environment using [the desktop guide](training/README.md#2-set-up-the-desktop-for-gpu-training), rather than copying this CPU-only `.venv`. The CLI supports `--device cuda`, `--device cpu`, and automatic selection. GPU execution has not been tested locally.
+The published model was trained on an RTX 3050. Set up a CUDA-enabled
+environment using [the desktop guide](training/README.md#2-set-up-the-desktop-for-gpu-training).
+The CLI supports `--device cuda`, `--device cpu`, and automatic selection.
 
 Normal training updates on the official training split and selects a checkpoint on the separate validation split. It never opens the testing split. An example desktop command, after verifying CUDA:
 
@@ -81,7 +87,7 @@ Both the script and the tests import the same encoder from `models`. Neither is 
 
 Folder-specific guides explain the code and its commands: [unit tests](tests/README.md) and [shape/parameter checker](scripts/README.md).
 
-The package contains source code, tests, and documentation. Install its Python dependencies on the machine where you will run it; the ZIP does not contain the original machine's virtual environment, trained weights, or datasets.
+Install the Python dependencies on the machine where you will run PotNet. Place the extracted Pothole Mix data at the path described in the dataset guide or pass its location with `--data-root`.
 
 ## Install and verify
 

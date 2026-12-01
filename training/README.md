@@ -17,6 +17,64 @@ Both model parts are optimized together. No pretrained weights are loaded.
 The encoder architecture and decoder widths are preserved. The trainer uses
 the verified binary [Pothole Mix loader](../data/README.md).
 
+## Reproduce the published checkpoint
+
+[PotNet-256 weights](../checkpoints/potnet_potmix256.pt) contain the residual
+decoder model selected at epoch 19 and calibrated afterward. The saved
+checkpoint includes the model and run settings. On the 496-image official
+validation split it reached 0.445511 global pixel IoU. On the 180 Pothole-600
+validation frames it reached 0.595852 at 256 x 256. Feeding the same checkpoint
+400 x 400 input and resizing its logits to the 256 x 256 scoring grid before
+thresholding yielded 0.488775. The cutoff was 0.50 for every measurement.
+See the [verified pixel counts](../checkpoints/potnet_potmix256_metrics.json).
+
+Use PowerShell from the repository root with the project environment active
+or available at the path below. Set `$dataRoot` to the extracted Pothole Mix
+directory containing `training` and `validation`. First evaluate the
+published weights.
+
+~~~powershell
+$python = '.\.venv\Scripts\python.exe'
+$dataRoot = '.\potmix-dataset\pothole-mix'
+& $python -m scripts.evaluate_checkpoint --checkpoint checkpoints/potnet_potmix256.pt --data-root $dataRoot --device cuda --validation-only --compare-pothole600-inputs --output runs/potnet_potmix256_verify
+~~~
+
+The validation audit reports full-split and per-source scores. The input-size
+comparison uses the same 180 images and 256 x 256 target masks for both scores.
+RGB uses bilinear resizing, and binary targets use nearest-neighbor resizing.
+The evaluator accepts `--device cpu` where CUDA is unavailable.
+
+To train from scratch and then recompute BatchNorm running statistics, use
+the following settings and fresh output directories. The published run used
+an RTX 3050 and PyTorch 2.14.1+cu130. Results can vary with the PyTorch build
+and hardware.
+
+~~~powershell
+$trainingArgs = @(
+    '--mode', 'train', '--device', 'cuda', '--data-root', $dataRoot,
+    '--output', 'runs/potnet_potmix256_train',
+    '--decoder-mode', 'residual', '--decoder-channels', '128', '96', '64', '48', '32', '16',
+    '--height', '256', '--width', '256', '--batch-size', '4',
+    '--dropout-after-conv3', '0.2', '--dropout-after-conv5', '0.3',
+    '--lr', '0.001', '--dice-weight', '1', '--dice-reduction', 'positive-image',
+    '--boost-positive-source', 'cracks-and-potholes-in-road',
+    '--repeat-negative-ids-file', 'configs/potnet_potmix256_hard_negatives.txt',
+    '--seed', '0', '--threads', '2', '--workers', '2', '--epochs', '20'
+)
+& $python -m scripts.train_segmentation @trainingArgs
+if ($LASTEXITCODE -ne 0) { throw 'PotNet training failed.' }
+& $python -m scripts.calibrate_batchnorm --checkpoint runs/potnet_potmix256_train/best.pt --data-root $dataRoot --device cuda --output runs/potnet_potmix256_calibrated
+~~~
+
+The training sampler uses 3,340 draws per epoch. It keeps all 710 distinct
+positive targets and draws 453 extra positives from Cracks and Potholes in
+Road Images. The 2,177 negative draws include the 160 training IDs in the
+published list. The best checkpoint is chosen by full-validation IoU.
+Recalibration uses all 3,340 original training frames once in seeded shuffled
+order with dropout disabled. It changes only BatchNorm running statistics
+and writes `calibrated.pt`. The 504 testing images are reserved for final
+evaluation.
+
 ## 1. Verify learning on a handful of images
 
 From the project root in PowerShell, using the existing CPU environment:
@@ -167,8 +225,11 @@ per epoch; a full CPU epoch will take much longer than this diagnostic.
 
 The project baseline loss is `BCEWithLogitsLoss + dice_weight * soft_Dice_loss`
 with default `dice_weight=1`. BCE takes raw logits. Sigmoid is used separately
-inside the soft Dice calculation. This batch-level Dice uses all pixels in
-the batch, with epsilon1e-6. Adam defaults to LR0.001 and zero weight decay.
+inside the soft Dice calculation. The default Dice uses all pixels in the
+batch. `--dice-reduction positive-image` averages Dice over the images
+with a pothole while BCE supervises all pixels. Both reductions use
+epsilon 1e-6. Validation loss uses batch Dice for comparisons. Adam
+defaults to LR 0.001 and zero weight decay.
 Choose `--lr` and `--dice-weight` explicitly for comparisons.
 
 Hard masks use probability >=0.5. IoU, Dice, precision and recall are computed

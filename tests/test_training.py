@@ -1,5 +1,6 @@
 """Loss/metric math, real weight updates, checkpoint reload, and split isolation."""
 
+from collections import Counter
 import json
 import math
 
@@ -10,7 +11,9 @@ import torch
 from torch.utils.data import DataLoader
 
 from models import PotNetSegmentation
+from scripts.calibrate_batchnorm import update_running_statistics
 from scripts.train_segmentation import main
+from training.sampling import SourcePositiveSampler
 from training.segmentation import (
     BinaryMetrics, BinarySegmentationLoss, evaluate, overfit_passed,
     save_checkpoint, select_overfit_items, train_batch,
@@ -41,6 +44,33 @@ def test_loss_matches_known_bce_and_soft_dice():
     assert BinarySegmentationLoss(0)(logits, target).item() == pytest.approx(math.log(2))
     loss.backward()
     assert torch.isfinite(logits.grad).all()
+
+
+def test_positive_image_dice_averages_different_mask_sizes_and_keeps_negative_bce():
+    logits = torch.zeros(3, 1, 2, 2, requires_grad=True)
+    targets = torch.tensor([[[[1., 0.], [0., 0.]]],
+                            [[[1., 1.], [1., 0.]]],
+                            [[[0., 0.], [0., 0.]]]])
+    loss = BinarySegmentationLoss(dice_reduction="positive-image")(logits, targets)
+    expected = math.log(2) + 1 - (1 / 3 + 3 / 5) / 2
+    assert loss.item() == pytest.approx(expected, abs=1e-6)
+    grad, = torch.autograd.grad(loss, logits)
+    bce_grad, = torch.autograd.grad(torch.nn.functional.binary_cross_entropy_with_logits(logits, targets), logits)
+    assert torch.isfinite(grad).all()
+    assert torch.equal(grad[2], bce_grad[2])
+    assert not torch.equal(grad[:2], bce_grad[:2])
+
+
+def test_positive_image_dice_on_all_negative_batch_is_exactly_bce():
+    logits = torch.tensor([[[[-2., 1.]]], [[[5., -3.]]]], requires_grad=True)
+    targets = torch.zeros_like(logits)
+    loss = BinarySegmentationLoss(dice_reduction="positive-image")(logits, targets)
+    bce = torch.nn.functional.binary_cross_entropy_with_logits(logits, targets)
+    assert torch.equal(loss, bce)
+    grad, = torch.autograd.grad(loss, logits)
+    bce_grad, = torch.autograd.grad(bce, logits)
+    assert torch.equal(grad, bce_grad)
+    assert torch.all(grad > 0)
 
 
 def test_loss_stays_finite_for_extreme_wrong_logits():
@@ -100,6 +130,20 @@ def test_evaluation_does_not_update_weights_or_batchnorm():
     assert math.isfinite(result["loss"]) and len(result["images"]) == 2
     assert all(torch.equal(before[key], value) for key, value in model.state_dict().items())
     assert all(parameter.grad is None for parameter in model.parameters())
+
+
+def test_batchnorm_calibration_updates_only_running_buffers_with_dropout_disabled():
+    model, batch = model_and_batch()
+    before = {key: tensor.clone() for key, tensor in model.state_dict().items()}
+    dropout_modes = []
+    for layer in model.modules():
+        if isinstance(layer, torch.nn.Dropout):
+            layer.register_forward_pre_hook(lambda module, _inputs: dropout_modes.append(module.training))
+    changed = update_running_statistics(model, [batch], "cpu")
+    assert changed and any(not torch.equal(before[key], model.state_dict()[key]) for key in changed)
+    assert all(torch.equal(before[key], value) for key, value in model.state_dict().items() if key not in changed)
+    assert dropout_modes and not any(dropout_modes)
+    assert not model.training
 
 
 def test_checkpoint_reload_reproduces_predictions_and_optimizer(tmp_path):
@@ -171,6 +215,42 @@ def test_train_cli_uses_separate_validation_and_never_testing(tmp_path, monkeypa
             logits = model(item["image"].unsqueeze(0))
             assert logits.shape == (1, 1, 64, 64)
             assert torch.isfinite(logits).all()
+
+
+def test_source_sampler_keeps_epoch_size_and_positive_coverage(tmp_path):
+    from data.potmix import ImageMaskPair
+
+    rows = [("focus", (255, 0, 0)), ("focus", (0, 255, 0)),
+            ("other", (255, 0, 0)), ("other", (0, 0, 0)), ("other", (0, 255, 0))]
+    samples = []
+    for index, (source, color) in enumerate(rows):
+        mask = tmp_path / f"{index}.png"
+        Image.new("RGB", (73, 77), color).save(mask)
+        samples.append(ImageMaskPair(mask, mask, f"training/{source}/{index}"))
+
+    sampler = SourcePositiveSampler(samples, (64, 64), "focus", torch.Generator().manual_seed(7))
+    epoch = list(sampler)
+    seen = Counter(epoch)
+    assert len(epoch) == len(sampler) == 5
+    assert seen[0] == 2 and seen[2] == 1
+    assert sum(seen[index] for index in (1, 3, 4)) == 2
+    assert all(seen[index] <= 1 for index in (1, 3, 4))
+    same_seed = SourcePositiveSampler(samples, (64, 64), "focus", torch.Generator().manual_seed(7))
+    assert list(same_seed) == epoch
+    with pytest.raises(ValueError, match="No positive training masks"):
+        SourcePositiveSampler(samples, (64, 64), "missing", torch.Generator())
+    repeats = SourcePositiveSampler(
+        samples, (64, 64), "focus", torch.Generator().manual_seed(7),
+        repeat_negative_ids=[samples[1].sample_id],
+    )
+    repeated_epoch = Counter(repeats)
+    assert sum(repeated_epoch.values()) == 5
+    assert repeated_epoch[0] == 2 and repeated_epoch[2] == 1
+    assert sum(repeated_epoch[index] for index in (1, 3, 4)) == 2
+    assert repeated_epoch[1] >= 1
+    with pytest.raises(ValueError, match="not a pothole-negative training sample"):
+        SourcePositiveSampler(samples, (64, 64), "focus", torch.Generator(),
+                              repeat_negative_ids=[samples[0].sample_id])
 
 
 def test_explicit_cuda_request_fails_before_training_if_cuda_is_unavailable(tmp_path, monkeypatch):

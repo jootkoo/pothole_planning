@@ -23,8 +23,8 @@ try {
         $runStamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
         $Output = "runs/residual_full_256_$runStamp"
     }
-    if (-not (Test-Path -LiteralPath 'reports/residual_rtx3050/evaluate_checkpoint.py' -PathType Leaf)) {
-        throw 'The checkpoint audit helper is missing from reports/residual_rtx3050.'
+    if (-not (Test-Path -LiteralPath 'scripts/evaluate_checkpoint.py' -PathType Leaf)) {
+        throw 'The checkpoint audit helper is missing from scripts.'
     }
 
     $trainingArgs = @(
@@ -42,7 +42,7 @@ try {
 
     $bestCheckpoint = Join-Path $Output 'best.pt'
     $auditOutput = Join-Path $Output 'audit'
-    & $pythonPath -m reports.residual_rtx3050.evaluate_checkpoint --checkpoint $bestCheckpoint --device cuda --output $auditOutput
+    & $pythonPath -m scripts.evaluate_checkpoint --checkpoint $bestCheckpoint --device cuda --output $auditOutput
     if ($LASTEXITCODE -ne 0) {
         throw "Checkpoint audit exited with code $LASTEXITCODE. See $Output for run files."
     }

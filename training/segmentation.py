@@ -7,17 +7,23 @@ import torch
 from torch import nn
 
 
-class BinarySegmentationLoss(nn.Module):
-    """BCE on raw logits plus weighted soft Dice over all pixels in a batch.
+DICE_REDUCTIONS = ("batch", "positive-image")
 
-    The loss choice/weight are project settings, not reported PotNet settings.
-    BCE is numerically stable on logits; only the Dice branch uses sigmoid.
+
+class BinarySegmentationLoss(nn.Module):
+    """BCE on raw logits plus weighted soft Dice.
+
+    The default pools all pixels in the batch. The positive-image reduction
+    averages Dice over images with a pothole. BCE uses every pixel in both modes.
     """
-    def __init__(self, dice_weight: float = 1.0):
+    def __init__(self, dice_weight: float = 1.0, *, dice_reduction: str = "batch"):
         super().__init__()
         if not math.isfinite(dice_weight) or dice_weight < 0:
             raise ValueError("dice_weight must be finite and nonnegative.")
+        if dice_reduction not in DICE_REDUCTIONS:
+            raise ValueError(f"dice_reduction must be one of {DICE_REDUCTIONS}.")
         self.dice_weight = dice_weight
+        self.dice_reduction = dice_reduction
         self.bce = nn.BCEWithLogitsLoss()
 
     def forward(self, logits, targets):
@@ -25,6 +31,15 @@ class BinarySegmentationLoss(nn.Module):
             raise ValueError("Logits and targets must have matching (N,1,H,W) shapes.")
         bce = self.bce(logits, targets)
         probabilities = torch.sigmoid(logits)
+        if self.dice_reduction == "positive-image":
+            target_area = targets.sum(dim=(1, 2, 3))
+            intersection = (probabilities * targets).sum(dim=(1, 2, 3))
+            predicted_area = probabilities.sum(dim=(1, 2, 3))
+            soft_dice = (2 * intersection + 1e-6) / (predicted_area + target_area + 1e-6)
+            positive = target_area > 0
+            # An all-background batch has a zero Dice term and keeps its BCE.
+            dice_loss = ((1 - soft_dice) * positive).sum() / positive.sum().clamp_min(1)
+            return bce + self.dice_weight * dice_loss
         intersection = (probabilities * targets).sum()
         soft_dice = (2 * intersection + 1e-6) / (probabilities.sum() + targets.sum() + 1e-6)
         return bce + self.dice_weight * (1 - soft_dice)
