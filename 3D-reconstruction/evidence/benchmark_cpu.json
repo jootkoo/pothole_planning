@@ -1,0 +1,56 @@
+{
+  "frame_id": "pothole600_0169_rgb_with_synthetic_depth",
+  "image_size_hw": [
+    400,
+    400
+  ],
+  "hardware": {
+    "CPU": "AMD Ryzen 7 5800X 8-Core Processor",
+    "device": "cpu",
+    "GPU": null,
+    "torch": "2.14.1+cu130",
+    "threads": 2
+  },
+  "warmup_frames": 3,
+  "measured_frames": 25,
+  "model_load_ms": 49.87830000027316,
+  "latency_ms": {
+    "acquisition_ms": {
+      "mean": 3.3638439999413094,
+      "median": 3.2959999998638523,
+      "p95": 3.76561999983096
+    },
+    "preprocessing_ms": {
+      "mean": 1.2701559999914025,
+      "median": 1.2490999997680774,
+      "p95": 1.3329600000361097
+    },
+    "inference_ms": {
+      "mean": 342.1302519999881,
+      "median": 340.60129999943456,
+      "p95": 349.9413599998661
+    },
+    "restoration_ms": {
+      "mean": 0.5807640000784886,
+      "median": 0.5643999993480975,
+      "p95": 0.6341400003293529
+    },
+    "reconstruction_ms": {
+      "mean": 12.953960000013467,
+      "median": 12.843900000007125,
+      "p95": 13.76273999976547
+    },
+    "severity_ms": {
+      "mean": 0.01444399997126311,
+      "median": 0.014000000192027073,
+      "p95": 0.017780000416678373
+    },
+    "total_ms": {
+      "mean": 360.33393599987903,
+      "median": 358.50550000031944,
+      "p95": 369.33545999982016
+    }
+  },
+  "throughput_fps": 2.775203499013026,
+  "timing_scope": "Offline NPZ load, PotNet, restoration, reconstruction and severity. Figure and file export excluded."
+}
