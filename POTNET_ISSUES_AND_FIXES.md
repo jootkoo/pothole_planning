@@ -64,8 +64,8 @@ The Pothole-600 rows use the same weights and the same 256 x 256 ground-truth
 masks. The 400 x 400 logits were resampled before thresholding. On those
 frames, false-positive pixels rose from 114,160 to 224,959 at the larger
 input, despite a small recall gain. The published checkpoint uses the
-256 x 256 training and evaluation setting. The official testing split is
-reserved for final evaluation.
+256 x 256 model input. Phase 1.5 froze the cutoff on validation before
+scoring the official test split. [Phase 1.5 results](reports/phase_15_threshold/REPORT.md)
 
 The training settings and validation commands are in the [checkpoint reproduction guide](training/README.md#reproduce-the-published-checkpoint).
 The full validation counts are in the [metrics record](checkpoints/potnet_potmix256_metrics.json).

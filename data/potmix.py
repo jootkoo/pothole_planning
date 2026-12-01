@@ -40,6 +40,14 @@ def binary_pothole_mask(mask: Image.Image) -> np.ndarray:
     return red.astype(np.uint8)
 
 
+def rgb_tensor(image: Image.Image, image_size: tuple[int, int]) -> torch.Tensor:
+    """Apply PotNet's RGB preprocessing in the image's stored orientation."""
+    height, width = image_size
+    rgb = image.convert("RGB").resize((width, height), Image.Resampling.BILINEAR)
+    pixels = np.array(rgb, dtype=np.float32) / 255.0
+    return torch.from_numpy(pixels).permute(2, 0, 1).contiguous()
+
+
 class PotMixDataset(Dataset):
     """Read one existing split without combining or repartitioning its samples.
 
@@ -99,15 +107,13 @@ class PotMixDataset(Dataset):
                 raise ValueError(f"Image/mask dimensions differ for {pair.sample_id}")
             original_size = (source.height, source.width)
             # Intentionally preserve stored orientation for both image and mask.
-            rgb = source.convert("RGB")
+            image = rgb_tensor(source, self.image_size)
             binary = Image.fromarray(binary_pothole_mask(target))
             size = (self.image_size[1], self.image_size[0])  # PIL expects (W,H).
-            rgb = rgb.resize(size, resample=Image.Resampling.BILINEAR)
             binary = binary.resize(size, resample=Image.Resampling.NEAREST)
-            image_array = np.array(rgb, dtype=np.float32) / 255.0
             mask_array = np.array(binary, dtype=np.float32)
         return {
-            "image": torch.from_numpy(image_array).permute(2, 0, 1).contiguous(),
+            "image": image,
             "mask": torch.from_numpy(mask_array).unsqueeze(0),
             "id": pair.sample_id,
             "original_size": torch.tensor(original_size),

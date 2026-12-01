@@ -14,17 +14,16 @@ from torch.nn.functional import interpolate
 from torch.utils.data import DataLoader, Subset
 
 from data.potmix import PotMixDataset
-from models import PotNetSegmentation
+from inference.segmentation import BASELINE_THRESHOLD, InferenceConfig, infer_probabilities, load_checkpoint_model
 from scripts.train_segmentation import save_predictions
 from training.segmentation import BinaryMetrics, BinarySegmentationLoss, select_overfit_items
 
 
-THRESHOLD = 0.5
 HISTOGRAM_BINS = 100
 
 
 def segmentation_metrics(counts):
-    metrics = BinaryMetrics(threshold=THRESHOLD)
+    metrics = BinaryMetrics()
     metrics.tp, metrics.fp, metrics.fn, metrics.tn = map(int, counts)
     pixels = sum(counts)
     return {
@@ -59,7 +58,7 @@ def split_metrics(rows):
 
 
 @torch.inference_mode()
-def audit_split(model, dataset, split, device, batch_size, workers, output):
+def audit_split(model, dataset, split, device, batch_size, workers, output, *, threshold=BASELINE_THRESHOLD):
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=False,
                         num_workers=workers, pin_memory=device.type == "cuda")
     rows = []
@@ -68,13 +67,10 @@ def audit_split(model, dataset, split, device, batch_size, workers, output):
     score_sums = np.zeros(2)
 
     for batch_number, batch in enumerate(loader, start=1):
-        logits = model(batch["image"].to(device, non_blocking=True))
-        if not torch.isfinite(logits).all():
-            raise FloatingPointError(f"Non-finite logits in {split} batch {batch_number}.")
-        scores = logits.sigmoid().cpu().numpy()
+        scores = infer_probabilities(model, batch["image"], device).cpu().numpy()
         masks = batch["mask"].numpy().astype(bool)
         for sample_id, score, truth in zip(batch["id"], scores, masks):
-            prediction = score >= THRESHOLD
+            prediction = score >= threshold
             tp = np.count_nonzero(prediction & truth)
             fp = np.count_nonzero(prediction & ~truth)
             fn = np.count_nonzero(~prediction & truth)
@@ -118,7 +114,7 @@ def audit_split(model, dataset, split, device, batch_size, workers, output):
                             min(negatives, key=lambda row: row["fp"])["id"]])
     indexes = {row["id"]: index for index, row in enumerate(rows)}
     preview_items = [dataset[indexes[sample_id]] for sample_id in dict.fromkeys(preview_ids)]
-    save_predictions(model, preview_items, device, output / f"{split}_previews.png")
+    save_predictions(model, preview_items, device, output / f"{split}_previews.png", threshold=threshold)
 
     histograms = {}
     for label, name in enumerate(("background", "pothole")):
@@ -168,7 +164,7 @@ def probe_trained_model(model, dataset, device, *, dice_weight=1.0, dice_reducti
 
 
 @torch.inference_mode()
-def compare_pothole600_inputs(model, validation, device, batch_size, workers):
+def compare_pothole600_inputs(model, validation, device, batch_size, workers, *, threshold=BASELINE_THRESHOLD):
     """Score both inputs against the same masks on the checkpoint's training grid."""
     indices = [index for index, pair in enumerate(validation.samples)
                if pair.sample_id.split("/")[1] == "pothole600"]
@@ -184,8 +180,8 @@ def compare_pothole600_inputs(model, validation, device, batch_size, workers):
     }
     baseline_loader = DataLoader(Subset(validation, indices), **options)
     native_loader = DataLoader(Subset(native, indices), **options)
-    baseline = BinaryMetrics(threshold=THRESHOLD)
-    larger_input = BinaryMetrics(threshold=THRESHOLD)
+    baseline = BinaryMetrics(threshold=threshold)
+    larger_input = BinaryMetrics(threshold=threshold)
     for batch, native_batch in zip(baseline_loader, native_loader, strict=True):
         targets = batch["mask"].to(device, non_blocking=True)
         baseline.update(model(batch["image"].to(device, non_blocking=True)), targets)
@@ -208,6 +204,7 @@ def main(argv=None):
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--batch-size", type=int, help="Defaults to the checkpoint training batch size.")
     parser.add_argument("--validation-only", action="store_true", help="Skip the training split and gradient probe.")
+    parser.add_argument("--inference-config", type=Path, help="Apply a saved calibrated cutoff on the evaluation grid.")
     parser.add_argument("--compare-pothole600-inputs", action="store_true",
                         help="Compare the checkpoint input size with 400x400 against identical validation masks.")
     args = parser.parse_args(argv)
@@ -217,7 +214,7 @@ def main(argv=None):
         ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
     )
 
-    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+    model, checkpoint = load_checkpoint_model(args.checkpoint, device)
     model_config = checkpoint["model_config"]
     run_config = checkpoint["run_config"]
     position = checkpoint["position"]
@@ -228,11 +225,12 @@ def main(argv=None):
     batch_size = args.batch_size if args.batch_size is not None else run_config["batch_size"]
     if batch_size < 1:
         parser.error("The evaluation batch size must be positive.")
+    threshold = BASELINE_THRESHOLD
+    if args.inference_config is not None:
+        config = InferenceConfig.load(args.inference_config)
+        config.verify(args.checkpoint, run_config)
+        threshold = config.threshold
     torch.set_num_threads(run_config["threads"])
-    model = PotNetSegmentation(**model_config)
-    model.load_state_dict(checkpoint["model_state"], strict=True)
-    del checkpoint
-    model.to(device).eval()
 
     splits = ("validation",) if args.validation_only else ("training", "validation")
     datasets = {split: PotMixDataset(data_root, split, image_size) for split in splits}
@@ -247,13 +245,13 @@ def main(argv=None):
         "batch_size": batch_size,
         "workers": run_config["workers"],
         "device": str(device),
-        "threshold": THRESHOLD,
+        "threshold": threshold,
         "score_histogram_bin_edges": np.linspace(0, 1, HISTOGRAM_BINS + 1).tolist(),
         "splits": {},
     }
     for split, dataset in datasets.items():
         report["splits"][split] = audit_split(
-            model, dataset, split, device, batch_size, run_config["workers"], args.output,
+            model, dataset, split, device, batch_size, run_config["workers"], args.output, threshold=threshold,
         )
     if "training" in datasets:
         report["trained_model_probe"] = probe_trained_model(
@@ -262,7 +260,7 @@ def main(argv=None):
         )
     if args.compare_pothole600_inputs:
         report["pothole600_input_comparison"] = compare_pothole600_inputs(
-            model, datasets["validation"], device, batch_size, run_config["workers"],
+            model, datasets["validation"], device, batch_size, run_config["workers"], threshold=threshold,
         )
     report["elapsed_seconds"] = perf_counter() - started
     (args.output / "metrics.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

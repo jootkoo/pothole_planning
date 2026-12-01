@@ -1,6 +1,6 @@
 # PotNet encoder and segmentation baseline
 
-The seven-convolution encoder follows Table 2 of Dewangan and Sahu (2021), [*PotNet: Pothole detection for autonomous vehicle system using convolutional neural network*](https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/ell2.12062), retaining all six original pools. A project-designed decoder converts its features into one raw pothole score per pixel. The binary Pothole Mix loader, training/validation loop, pixel metrics, and checkpoint saving are implemented. Stereo processing and planning remain later milestones.
+The seven-convolution encoder follows Table 2 of Dewangan and Sahu (2021), retaining all six original pools. A project-designed decoder converts its features into one raw pothole score per pixel. The project includes RGB segmentation, threshold evaluation, and metric measurements from an aligned ZED depth frame. [PotNet paper](https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/ell2.12062)
 
 ## Current segmentation checkpoint
 
@@ -10,9 +10,16 @@ that split, the same checkpoint reached **0.5959 at 256 x 256** and
 **0.4888 at 400 x 400**. Both input sizes were scored against the same
 256 x 256 masks at the 0.50 cutoff.
 
+Phase 1.5 selected a **0.73** cutoff for native-grid inference. On the
+official test split, native-grid IoU rose from 0.1731 to 0.1950 across all
+sources and fell from 0.4065 to 0.3671 on Pothole-600. See the
+[threshold evaluation report](reports/phase_15_threshold/REPORT.md).
+
 - [Trained checkpoint](checkpoints/potnet_potmix256.pt) and [validation metrics](checkpoints/potnet_potmix256_metrics.json)
+- [Calibrated inference config](configs/potnet_potmix256_inference.json)
 - [Evaluation and reproduction commands](training/README.md#reproduce-the-published-checkpoint)
 - [PotNet issues and fixes](POTNET_ISSUES_AND_FIXES.md)
+- [Threshold calibration and ZED measurement commands](scripts/README.md#calibrate-the-saved-segmentation-threshold)
 - [Decoder design](models/README.md) and [dataset setup](data/README.md)
 
 ## Training and the desktop GPU
@@ -180,4 +187,4 @@ A 1×1 bottleneck at the paper's 64×64 input is insufficient by itself to prese
 3. **Review the implemented decoder baseline.** Its new design is documented separately from the paper-based encoder. Keep it as the initial segmentation baseline for comparison with later changes.
 4. **Run the implemented trainer on the desktop.** Verify CUDA and repeat the tiny-set diagnostic, then train using the official validation split. Review loss curves and predicted masks before extending training. The random-input shape checker remains a separate tool.
 5. **Evaluate on held-out images.** Measure pothole segmentation quality using metrics such as IoU and Dice, inspect predicted masks visually, and measure inference time on the intended hardware.
-6. **Integrate stereo depth later.** Once useful masks are available, align them with calibrated stereo depth for the separate 3D stage. RGB encoder training itself does not require stereo data. Severity estimation and vehicle planning remain later milestones.
+6. **Measure detections with stereo depth.** Restore the selected RGB mask to the rectified left camera grid and use aligned metric depth for the separate 3D measurements. [ZED measurement instructions](scripts/README.md#measure-detections-with-aligned-zed-depth)

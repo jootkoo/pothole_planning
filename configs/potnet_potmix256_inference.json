@@ -1,0 +1,11 @@
+{
+  "checkpoint_sha256": "98ec7cd3f760221c1602190d7115492339efcdf1ec20016a640c7618edb1b2ce",
+  "input_size": [
+    256,
+    256
+  ],
+  "threshold": 0.73,
+  "restoration": "bilinear_probabilities_align_corners_false",
+  "selection_split": "validation",
+  "reason": "The highest-IoU validation threshold gained at least 0.5 percentage points and held up on restored masks."
+}

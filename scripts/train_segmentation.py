@@ -28,7 +28,7 @@ from training.segmentation import (
 )
 
 
-def save_predictions(model, items, device, destination):
+def save_predictions(model, items, device, destination, *, threshold=0.5):
     """Show actual model predictions alongside inputs and ground-truth masks."""
     model.eval()
     with torch.inference_mode():
@@ -39,7 +39,7 @@ def save_predictions(model, items, device, destination):
     tile, row_height = 192, 224
     canvas = Image.new("RGB", (tile * 4, 24 + row_height * len(items)), "white")
     draw = ImageDraw.Draw(canvas)
-    for column, title in enumerate(("RGB input", "Ground truth", "Pothole probability", "Mask at >= 0.5")):
+    for column, title in enumerate(("RGB input", "Ground truth", "Pothole probability", f"Mask at >= {threshold:g}")):
         draw.text((column * tile + 4, 4), title, fill="black")
     for row, item in enumerate(items):
         y = 24 + row * row_height
@@ -47,7 +47,7 @@ def save_predictions(model, items, device, destination):
         rgb = (item["image"].permute(1, 2, 0).numpy() * 255).round().astype(np.uint8)
         target = (item["mask"][0].numpy() * 255).astype(np.uint8)
         prob = (probabilities[row].numpy() * 255).round().astype(np.uint8)
-        predicted = ((probabilities[row].numpy() >= 0.5) * 255).astype(np.uint8)
+        predicted = ((probabilities[row].numpy() >= threshold) * 255).astype(np.uint8)
         for column, array in enumerate((rgb, target, prob, predicted)):
             resample = Image.Resampling.BILINEAR if column in (0, 2) else Image.Resampling.NEAREST
             panel = Image.fromarray(array).convert("RGB").resize((tile, tile), resample)

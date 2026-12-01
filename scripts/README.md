@@ -116,6 +116,74 @@ The full-classifier count is a calculation for comparison with the paper; the sc
 
 For broader automated verification, including gradient flow and invalid-input handling, run the [unit tests](../tests/README.md).
 
+## Calibrate the saved segmentation threshold
+
+From the repository root, run the existing checkpoint on official validation.
+The calibration script requires the published 0.50 metric counts to match
+before it compares cutoffs. It reuses one probability map per image, checks
+the restored masks on the original image grid, and writes the selected
+threshold with the checkpoint digest. Use a fresh output directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.calibrate_threshold --device cuda --data-root potmix-dataset/pothole-mix --output runs/phase_15_threshold --evaluate-test
+.\.venv\Scripts\python.exe -m pytest -q tests
+```
+
+`--evaluate-test` scores the fixed selection and the original reference on
+the official test split after the inference config is saved. The report
+includes per-source CSV tables, confidence distributions, and aligned
+visual comparisons. Small targets occupy at most 1% of the 256 × 256 grid.
+Small-image detection requires an image-level IoU of at least 0.50.
+
+The validated [inference config](../configs/potnet_potmix256_inference.json)
+uses a probability cutoff of **0.73**. Load the same setting in the
+existing evaluator with `--inference-config`.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.evaluate_checkpoint --checkpoint checkpoints/potnet_potmix256.pt --inference-config configs/potnet_potmix256_inference.json --data-root potmix-dataset/pothole-mix --device cuda --validation-only --output runs/potnet_073_audit
+```
+
+## Measure detections with aligned ZED depth
+
+`measure_potholes.py` applies the frozen RGB checkpoint and restores the
+sigmoid probabilities to the rectified ZED left-image grid with bilinear
+interpolation before thresholding. Each eight-connected mask component
+selects the corresponding points from aligned metric depth. The script
+unprojects them with the left camera intrinsics and transforms them to a
+Z-up frame for the world-aligned bounding box. [Chaaban et al.](https://doi.org/10.1109/IC2AI62984.2025.10932181) · [Authors' perception code](https://github.com/AUBVRL/pothole-detection-avoidance-agv/blob/main/agv_ws/src/yolov8_zed/yolov8_zed/pothole_perception_node.py) · [ZED depth API](https://docs.stereolabs.com/docs/development/zed-sdk/modules/depth-sensing/using-the-api)
+
+The offline command takes an NPZ with these arrays.
+
+| Key | Contents |
+| --- | --- |
+| `left_rgb` | Rectified left RGB as an H × W × 3 uint8 array |
+| `depth_m` | Same-frame optical Z depth in meters as an H × W array |
+| `intrinsics` | `[fx, fy, cx, cy]` at that rectified image resolution |
+| `world_from_camera` | Rigid 4 × 4 transform in meters from optical axes (X right, Y down, Z forward) to a Z-up road/world frame |
+| `confidence` | Optional aligned ZED confidence map, with lower values indicating more reliable depth |
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.measure_potholes --frame-npz path/to/aligned_frame.npz --output runs/zed_measurement --device cuda
+```
+
+With the ZED SDK Python binding installed, the script can acquire a left
+frame and aligned depth directly from a recording or camera. Provide the
+calibrated transform for the selected frame as a 4 × 4 NPY file.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.measure_potholes --svo path/to/road.svo2 --frame-index 0 --world-from-camera path/to/pose.npy --output runs/zed_svo_measurement --device cuda
+```
+
+The outputs are the aligned binary mask, metric point cloud with component
+IDs, and a JSON measurement report. Each component needs at least three
+usable depth pixels and 50% usable depth coverage by default. Available ZED
+confidence values must be at most 50 by default. These are project validation
+settings. The report gives the X and Y footprint, diagonal, and vertical
+span. The 5 cm and 30 cm bands come from the authors' experimental planner.
+The vertical span is an estimate from the available masked points and can
+include road slope or miss the deepest surface when segmentation or stereo
+coverage is incomplete. [Authors' depth thresholds](https://github.com/AUBVRL/pothole-detection-avoidance-agv/blob/main/agv_ws/src/pothole_path_planner/pothole_path_planner/pothole_path_planner.py)
+
 ## Real-data segmentation check
 
 `check_segmentation.py` verifies the complete encoder/decoder with a real

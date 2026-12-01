@@ -1,0 +1,74 @@
+[
+  {
+    "index": 464,
+    "id": "validation/pothole600/0148",
+    "reason": "Lower cutoff improved",
+    "iou_delta_at_0_30": 0.08067893262948497
+  },
+  {
+    "index": 485,
+    "id": "validation/pothole600/0169",
+    "reason": "Lower cutoff worsened",
+    "iou_delta_at_0_30": -0.10447110285261252
+  },
+  {
+    "index": 181,
+    "id": "validation/cracks-and-potholes-in-road/942027_RS_290_290RS070691_03040",
+    "reason": "Small pothole",
+    "iou_delta_at_0_30": 0.008184408184408243
+  },
+  {
+    "index": 136,
+    "id": "validation/cracks-and-potholes-in-road/941611_RS_290_290RS070691_00960",
+    "reason": "Large pothole",
+    "iou_delta_at_0_30": 0.00019456695664406016
+  },
+  {
+    "index": 107,
+    "id": "validation/cracks-and-potholes-in-road/941507_RS_290_290RS070691_00440",
+    "reason": "Irregular boundary",
+    "iou_delta_at_0_30": 0.011863711001642019
+  },
+  {
+    "index": 135,
+    "id": "validation/cracks-and-potholes-in-road/941610_RS_290_290RS070691_00955",
+    "reason": "Missing interior",
+    "iou_delta_at_0_30": 0.0010800335375673068
+  },
+  {
+    "index": 132,
+    "id": "validation/cracks-and-potholes-in-road/941606_RS_290_290RS070691_00935",
+    "reason": "Missing boundary",
+    "iou_delta_at_0_30": 0.0038237111074929343
+  },
+  {
+    "index": 27,
+    "id": "validation/crack500/20160328_151244",
+    "reason": "Crack-only image",
+    "iou_delta_at_0_30": 0.0
+  },
+  {
+    "index": 4,
+    "id": "validation/crack500/20160222_115837",
+    "reason": "Pothole-free false detection",
+    "iou_delta_at_0_30": 0.0
+  },
+  {
+    "index": 348,
+    "id": "validation/pothole600/0032",
+    "reason": "Dark pavement and shadow",
+    "iou_delta_at_0_30": 0.0374639018575027
+  },
+  {
+    "index": 337,
+    "id": "validation/pothole600/0021",
+    "reason": "pothole600 median IoU",
+    "iou_delta_at_0_30": -0.049409445928567
+  },
+  {
+    "index": 244,
+    "id": "validation/cracks-and-potholes-in-road/994466_RS_386_386RS191729_09095",
+    "reason": "cracks-and-potholes-in-road median IoU",
+    "iou_delta_at_0_30": -0.018410687086690136
+  }
+]

@@ -1,0 +1,86 @@
+{
+  "source": "synthetic_depth_pothole600_0169.npz",
+  "checkpoint": "potnet_potmix256.pt",
+  "checkpoint_sha256": "98ec7cd3f760221c1602190d7115492339efcdf1ec20016a640c7618edb1b2ce",
+  "threshold": 0.73,
+  "rgb_input_size": [
+    256,
+    256
+  ],
+  "left_image_size": [
+    400,
+    400
+  ],
+  "depth_unit": "meter",
+  "world_axes": "XYZ with Z up",
+  "valid_depth_fraction": 1.0,
+  "confidence_used": false,
+  "measurements": [
+    {
+      "component_id": 1,
+      "mask_pixels": 3524,
+      "valid_depth_pixels": 3524,
+      "valid_depth_fraction": 1.0,
+      "status": "measured",
+      "bounds_min_m": [
+        -0.125,
+        0.13452380952380952,
+        -0.08000004291534424
+      ],
+      "bounds_max_m": [
+        0.03728571576731546,
+        0.3227142985377993,
+        0.0
+      ],
+      "length_x_m": 0.16228571576731546,
+      "width_y_m": 0.1881904890139898,
+      "horizontal_diagonal_m": 0.24850012816381908,
+      "vertical_span_m": 0.08000004291534424,
+      "depth_band": "over_5_through_30_cm"
+    },
+    {
+      "component_id": 2,
+      "mask_pixels": 253,
+      "valid_depth_pixels": 253,
+      "valid_depth_fraction": 1.0,
+      "status": "measured",
+      "bounds_min_m": [
+        0.31547619047619047,
+        -0.30833333333333335,
+        0.0
+      ],
+      "bounds_max_m": [
+        0.39404761904761904,
+        -0.2630952380952381,
+        0.0
+      ],
+      "length_x_m": 0.07857142857142857,
+      "width_y_m": 0.045238095238095244,
+      "horizontal_diagonal_m": 0.09066396554599891,
+      "vertical_span_m": 0.0,
+      "depth_band": "at_or_below_5_cm"
+    },
+    {
+      "component_id": 3,
+      "mask_pixels": 13,
+      "valid_depth_pixels": 13,
+      "valid_depth_fraction": 1.0,
+      "status": "measured",
+      "bounds_min_m": [
+        0.25357142857142856,
+        -0.35119047619047616,
+        0.0
+      ],
+      "bounds_max_m": [
+        0.25833333333333336,
+        -0.3416666666666667,
+        0.0
+      ],
+      "length_x_m": 0.0047619047619048005,
+      "width_y_m": 0.00952380952380949,
+      "horizontal_diagonal_m": 0.010647942749998985,
+      "vertical_span_m": 0.0,
+      "depth_band": "at_or_below_5_cm"
+    }
+  ]
+}
