@@ -4,7 +4,7 @@ This pipeline trains a neural network to predict the benchmark winner for a comp
 
 ## Run training
 
-From the repository root, use a Python environment with NumPy installed. The repository's `requirements.txt` includes NumPy.
+From the repository root, use a Python environment with NumPy and Matplotlib installed. Both are listed in the repository's `requirements.txt`.
 
 ```bash
 python3 Training/train.py
@@ -30,7 +30,10 @@ The default run split 810 scenarios into 566 training, 122 validation, and 122 t
 
 ## Saved outputs
 
-By default, both files go to `Benchmark/results/compact_model/`.
+By default, the run saves its outputs in `Benchmark/results/compact_model/`.
 
 - `model.npz` stores the trained weights and biases, feature scaling statistics, categorical encoding, and output class order.
 - `report.json` stores split membership, label counts, training and validation loss history, the selected epoch, test metrics, the confusion matrix, and baseline results.
+- `plots/learning_curves.png` shows training and validation loss by epoch and marks the checkpoint selected for testing.
+- `plots/confusion_matrix.png` shows how often the model predicts each planner for each benchmark winner on the test split.
+- `plots/test_performance.png` compares the model and majority-class baseline on test accuracy and macro-F1.

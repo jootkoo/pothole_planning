@@ -104,6 +104,52 @@ def evaluate(encoded, predictions):
             'confusion_matrix': matrix.tolist()}
 
 
+def write_plots(report, directory):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    directory.mkdir(parents=True, exist_ok=True)
+    classes = ['A*', 'RRT']
+    history = report['history']
+    epochs = [row['epoch'] for row in history]
+
+    fig, ax = plt.subplots(figsize=(7, 4), layout='constrained')
+    ax.plot(epochs, [row['train_loss'] for row in history], label='Training')
+    ax.plot(epochs, [row['validation_loss'] for row in history], label='Validation')
+    ax.axvline(report['best_epoch'], color='0.4', linestyle='--', label='Selected epoch')
+    ax.set(xlabel='Epoch', ylabel='Cross-entropy loss', title='Training and validation loss')
+    ax.legend()
+    fig.savefig(directory / 'learning_curves.png', dpi=150)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(5, 4), layout='constrained')
+    matrix = np.array(report['test']['confusion_matrix'])
+    image = ax.imshow(matrix, cmap='Blues', vmin=0)
+    for (actual, predicted), count in np.ndenumerate(matrix):
+        ax.text(predicted, actual, str(count), ha='center', va='center',
+                color='white' if count > matrix.max() / 2 else 'black')
+    ax.set(xticks=range(len(classes)), xticklabels=classes,
+           yticks=range(len(classes)), yticklabels=classes,
+           xlabel='Predicted planner', ylabel='Benchmark winner', title='Test confusion matrix')
+    fig.colorbar(image, ax=ax, label='Scenarios')
+    fig.savefig(directory / 'confusion_matrix.png', dpi=150)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(7, 4), layout='constrained')
+    positions = np.arange(2)
+    for offset, key, label in ((-.18, 'test', 'Neural network'),
+                               (.18, 'majority_baseline', 'Majority baseline')):
+        bars = ax.bar(positions + offset, [report[key]['accuracy'], report[key]['macro_f1']],
+                      width=.36, label=label)
+        ax.bar_label(bars, fmt='%.3f', padding=3)
+    ax.set(xticks=positions, xticklabels=['Accuracy', 'Macro-F1'],
+           ylim=(0, 1.1), ylabel='Score', title='Held-out test performance')
+    ax.legend()
+    fig.savefig(directory / 'test_performance.png', dpi=150)
+    plt.close(fig)
+
+
 def train(rows, args):
     rng = np.random.default_rng(args.seed)
     training, validation, test = split_rows(rows, rng)
@@ -155,6 +201,7 @@ def train(rows, args):
         **{f'biases_{i}': value for i, value in enumerate(model.biases)},
     )
     (args.output / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    write_plots(report, args.output / 'plots')
     return report
 
 
