@@ -3,9 +3,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from pothole3d._potnet import Intrinsics
-from pothole3d.frames import Frame, load_frame, metric_depth, rigid_pose
-from pothole3d.reconstruction import bounds, coordinates, points_at
+from pothole3d._potnet import Frame, Intrinsics, bounds, load_frame, metric_depth, rigid_pose
+from pothole3d.reconstruction import coordinates, points_at
 
 
 def frame(**kwargs):

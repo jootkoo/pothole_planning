@@ -51,11 +51,31 @@ def components(mask):
         yield np.asarray(pixels, dtype=np.intp).T
 
 
+def transform_points(points, transform):
+    return points @ transform[:3, :3].T + transform[:3, 3]
+
+
 def world_points(rows, columns, depth_m, intrinsics, transform):
     z = depth_m[rows, columns]
     x = (columns - intrinsics.cx) * z / intrinsics.fx
     y = (rows - intrinsics.cy) * z / intrinsics.fy
-    return np.column_stack((x, y, z)) @ transform[:3, :3].T + transform[:3, 3]
+    return transform_points(np.column_stack((x, y, z)), transform)
+
+
+def bounds(points):
+    if not len(points):
+        return None
+    lower, upper = points.min(axis=0), points.max(axis=0)
+    return {"min_xyz_m": lower.tolist(), "max_xyz_m": upper.tolist(), "extent_xyz_m": (upper - lower).tolist()}
+
+
+def valid_depth_pixels(depth_m, confidence=None, *, max_confidence=50.0):
+    valid = np.isfinite(depth_m) & (depth_m > 0)
+    if confidence is not None:
+        if confidence.shape != depth_m.shape:
+            raise ValueError("Depth confidence must share the left-image grid.")
+        valid &= np.isfinite(confidence) & (confidence >= 0) & (confidence <= max_confidence)
+    return valid
 
 
 def depth_band(vertical_span_m):
@@ -75,11 +95,7 @@ def reconstruct(mask, depth_m, intrinsics, world_from_camera, *,
     if not 0 < min_valid_fraction <= 1 or not 0 <= max_confidence <= 100:
         raise ValueError("Use valid depth coverage in (0, 1] and confidence cutoff in [0, 100].")
     transform = camera_transform(world_from_camera)
-    valid = np.isfinite(depth_m) & (depth_m > 0)
-    if confidence is not None:
-        if confidence.shape != mask.shape:
-            raise ValueError("Depth confidence must share the left-image grid.")
-        valid &= np.isfinite(confidence) & (confidence >= 0) & (confidence <= max_confidence)
+    valid = valid_depth_pixels(depth_m, confidence, max_confidence=max_confidence)
     results = []
     clouds = []
     for component_id, (rows, columns) in enumerate(components(mask), start=1):
@@ -92,10 +108,10 @@ def reconstruct(mask, depth_m, intrinsics, world_from_camera, *,
         if len(points) < 3 or fraction < min_valid_fraction:
             results.append({**item, "status": "insufficient_depth"})
             continue
-        lower, upper = points.min(axis=0), points.max(axis=0)
-        extent = upper - lower
+        box = bounds(points)
+        extent = box["extent_xyz_m"]
         results.append({
-            **item, "status": "measured", "bounds_min_m": lower.tolist(), "bounds_max_m": upper.tolist(),
+            **item, "status": "measured", "bounds_min_m": box["min_xyz_m"], "bounds_max_m": box["max_xyz_m"],
             "length_x_m": float(extent[0]), "width_y_m": float(extent[1]),
             "horizontal_diagonal_m": float(np.hypot(extent[0], extent[1])),
             "vertical_span_m": float(extent[2]), "depth_band": depth_band(float(extent[2])),

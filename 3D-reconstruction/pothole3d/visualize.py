@@ -9,8 +9,7 @@ from matplotlib.ticker import MaxNLocator
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import numpy as np
 
-from .frames import OPTICAL, VEHICLE, WORLD
-from .reconstruction import transform_points
+from ._potnet import OPTICAL, VEHICLE, WORLD, transform_points
 from .road_surface import road_axes
 
 

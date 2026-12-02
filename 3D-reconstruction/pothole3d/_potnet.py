@@ -9,10 +9,12 @@ if str(POTNET_ROOT) not in sys.path:
     sys.path.insert(0, str(POTNET_ROOT))
 
 from data.potmix import rgb_tensor
-from inference.reconstruction import Intrinsics, camera_transform, components, world_points
+from inference.frames import OPTICAL, VEHICLE, WORLD, Frame, load_frame, metric_depth, rigid_pose
+from inference.reconstruction import Intrinsics, bounds, components, transform_points, valid_depth_pixels, world_points
 from inference.segmentation import (
     InferenceConfig, binary_mask, infer_probabilities, load_checkpoint_model, restore_probabilities,
 )
+from inference.zed import zed_frames
 
 
 CHECKPOINT = POTNET_ROOT / "checkpoints/potnet_potmix256.pt"

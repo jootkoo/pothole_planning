@@ -11,8 +11,7 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from ._potnet import CHECKPOINT, INFERENCE_CONFIG
-from .frames import load_frame
+from ._potnet import CHECKPOINT, INFERENCE_CONFIG, load_frame, zed_frames
 from .pipeline import compare_regions, load_policies, process_frame, save_result, write_json
 from .segmentation import PotNet
 from .synthetic import Cavity, photo_demo, render, save_frame
@@ -27,8 +26,6 @@ def frame_source(args):
         for path in paths:
             yield load_frame(path)
         return
-
-    from .zed import zed_frames
 
     vehicle_pose = np.load(args.vehicle_from_camera, allow_pickle=False) if args.vehicle_from_camera else None
     tracking_anchor = np.load(args.world_from_tracking, allow_pickle=False) if args.world_from_tracking else None

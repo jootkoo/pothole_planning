@@ -71,7 +71,7 @@ Measured throughput was **2.78 FPS on CPU** and **29.56 FPS on CUDA**. The 60 FP
 From the Phase 2 directory.
 
 ~~~powershell
-& ..\.venv\Scripts\python.exe -m pytest -q -ra
+& ..\.venv\Scripts\python.exe -m pytest -q -ra tests
 & ..\.venv\Scripts\python.exe -m pothole3d validate-geometry --output outputs/validation/synthetic_geometry.json
 & ..\.venv\Scripts\python.exe -m pothole3d make-demo --photo --output outputs/demo_input
 & ..\.venv\Scripts\python.exe -m pothole3d run --input outputs/demo_input/photo_with_synthetic_depth.npz --mask both --device cpu --output outputs/demo
@@ -84,7 +84,7 @@ From the Phase 2 directory.
 From the parent PotNet directory.
 
 ~~~powershell
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q tests
 ~~~
 
 ## Field verification

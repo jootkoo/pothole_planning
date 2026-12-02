@@ -6,7 +6,7 @@ from time import perf_counter
 import numpy as np
 from PIL import Image
 
-from .frames import OPTICAL
+from ._potnet import OPTICAL
 from .reconstruction import reconstruct
 from .road_surface import GeometryPolicy
 from .severity import SeverityPolicy, assess

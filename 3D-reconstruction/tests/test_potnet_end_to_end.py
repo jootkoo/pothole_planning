@@ -6,8 +6,7 @@ from PIL import Image
 import pytest
 import torch
 
-from pothole3d._potnet import CHECKPOINT
-from pothole3d.frames import load_frame
+from pothole3d._potnet import CHECKPOINT, load_frame
 from pothole3d.pipeline import compare_regions, process_frame, save_result
 from pothole3d.road_surface import GeometryPolicy
 from pothole3d.segmentation import PotNet

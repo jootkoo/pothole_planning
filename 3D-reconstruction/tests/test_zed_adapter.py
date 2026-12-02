@@ -3,7 +3,8 @@ from types import ModuleType, SimpleNamespace as NS
 
 import numpy as np
 
-from pothole3d.zed import zed_frames
+from pothole3d._potnet import zed_frames
+from inference.zed import read_zed
 
 
 def test_optional_adapter_preserves_synchronized_left_grid_and_track_validity(tmp_path, monkeypatch):
@@ -99,3 +100,10 @@ def test_optional_adapter_preserves_synchronized_left_grid_and_track_validity(tm
     np.testing.assert_array_equal(frames[0].depth_m, depth[..., 0])
     np.testing.assert_array_equal(frames[0].world_from_camera[:3, 3], [1, 0, 0])
     assert frames[1].world_from_camera is None
+
+    left, depth_m, intrinsics, confidence = read_zed(rig)
+    np.testing.assert_array_equal(left, frames[0].rgb)
+    np.testing.assert_array_equal(depth_m, frames[0].depth_m)
+    np.testing.assert_array_equal(confidence, frames[0].confidence)
+    assert intrinsics == frames[0].intrinsics
+    assert events[-1] == "camera closed"

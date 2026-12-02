@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ._potnet import Intrinsics, camera_transform
+from .reconstruction import Intrinsics, camera_transform
 
 
 OPTICAL = "camera_optical"

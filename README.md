@@ -19,7 +19,8 @@ sources and fell from 0.4065 to 0.3671 on Pothole-600. See the
 - [Calibrated inference config](configs/potnet_potmix256_inference.json)
 - [Evaluation and reproduction commands](training/README.md#reproduce-the-published-checkpoint)
 - [PotNet issues and fixes](POTNET_ISSUES_AND_FIXES.md)
-- [Threshold calibration and ZED measurement commands](scripts/README.md#calibrate-the-saved-segmentation-threshold)
+- [Threshold calibration commands](scripts/README.md#calibrate-the-saved-segmentation-threshold)
+- [Phase 2 ZED reconstruction and severity](3D-reconstruction/README.md)
 - [Decoder design](models/README.md) and [dataset setup](data/README.md)
 
 ## Training and the desktop GPU

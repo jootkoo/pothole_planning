@@ -5,3 +5,4 @@ __pycache__/
 potmix-dataset/
 reports/
 runs/
+/3D-reconstruction/outputs/

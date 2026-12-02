@@ -21,7 +21,7 @@ $python = '..\.venv\Scripts\python.exe'
 & $python -m pothole3d make-demo --output outputs/synthetic_frames
 & $python -m pothole3d run --input outputs/synthetic_frames --mask ground-truth --no-figures --output outputs/batch_check
 & $python -m pothole3d validate-geometry --output outputs/validation/synthetic_geometry.json
-& $python -m pytest -q -ra
+& $python -m pytest -q -ra tests
 ```
 
 ## Run the PotNet saved-frame comparison

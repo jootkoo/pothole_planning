@@ -4,8 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ._potnet import components, world_points
-from .frames import OPTICAL, VEHICLE, WORLD
+from ._potnet import OPTICAL, VEHICLE, WORLD, bounds, components, transform_points, valid_depth_pixels, world_points
 from .road_surface import Plane, fit_plane, opening_geometry, ring_pixels
 
 
@@ -18,17 +17,6 @@ class Region:
     plane: Plane | None
     opening_points: np.ndarray
     result: dict
-
-
-def transform_points(points, transform):
-    return points @ transform[:3, :3].T + transform[:3, 3]
-
-
-def bounds(points):
-    if not len(points):
-        return None
-    lower, upper = points.min(axis=0), points.max(axis=0)
-    return {"min_xyz_m": lower.tolist(), "max_xyz_m": upper.tolist(), "extent_xyz_m": (upper - lower).tolist()}
 
 
 def coordinates(camera_points, frame):
@@ -55,11 +43,7 @@ def coordinates(camera_points, frame):
 
 
 def valid_pixels(frame, policy):
-    depth = frame.depth_m
-    valid = np.isfinite(depth) & (depth > 0)
-    if frame.confidence is not None:
-        conf = frame.confidence
-        valid &= np.isfinite(conf) & (conf >= 0) & (conf <= policy.max_confidence)
+    valid = valid_depth_pixels(frame.depth_m, frame.confidence, max_confidence=policy.max_confidence)
     if frame.xyz_m is not None:
         valid &= np.isfinite(frame.xyz_m).all(axis=-1) & (frame.xyz_m[..., 2] > 0)
     return valid

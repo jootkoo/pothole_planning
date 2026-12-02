@@ -6,8 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from ._potnet import POTNET_ROOT, Intrinsics
-from .frames import Frame
+from ._potnet import POTNET_ROOT, Frame, Intrinsics
 
 
 @dataclass(frozen=True)
