@@ -283,10 +283,35 @@ def main():
     parser.add_argument('--dwa-steps',type=int,default=550)
     parser.add_argument('--resolution',type=float,default=0.25)
     parser.add_argument('--field-resolution',type=float,default=0.10)
-    parser.add_argument('--output',type=Path,default=ROOT/'Benchmark'/'results')
-    parser.add_argument('--no-plots',action='store_true',help='Write CSV outputs only')
+    parser.add_argument('--output',type=Path,help='Output directory (defaults to Benchmark/results, or the CSV directory when replotting)')
+    plot_mode=parser.add_mutually_exclusive_group()
+    plot_mode.add_argument('--no-plots',action='store_true',help='Write CSV outputs only')
+    plot_mode.add_argument('--plot-results',type=Path,metavar='RAW_CSV',help='Generate graphs from a saved raw_results.csv')
     parser.add_argument("--scenario-dir", type=Path, default=ROOT / "scenarios", help="Directory containing scenario or experiment JSON files")
     args=parser.parse_args()
+    if args.plot_results is not None:
+        try:
+            with args.plot_results.open(newline='',encoding='utf-8-sig') as source:
+                reader=csv.DictReader(source)
+                if not {'algorithm','scenario','success'}.issubset(reader.fieldnames or []):
+                    parser.error('--plot-results requires a raw_results.csv with algorithm, scenario, and success columns')
+                rows=[]
+                for record in reader:
+                    row={field:record.get(field) for field in FIELDS}
+                    row['success']=int(row['success'])
+                    if row['success'] not in (0,1):
+                        raise ValueError('success must be 0 or 1')
+                    rows.append(row)
+            if not rows:
+                parser.error(f'No trial rows in {args.plot_results}')
+            graphs=(args.output or args.plot_results.parent)/'graphs'
+            plot_summary(summarize(rows),graphs)
+            plot_grouped(rows,graphs)
+        except (OSError,ValueError,TypeError,csv.Error) as exc:
+            parser.error(f'Could not plot {args.plot_results}: {exc}')
+        print('Saved graphs:',graphs.resolve())
+        return
+    args.output=args.output or ROOT/'Benchmark'/'results'
     if min(args.trials,args.rrt_iterations,args.dwa_steps)<=0 or min(args.resolution,args.field_resolution)<=0:
         parser.error('Counts and resolutions must be positive')
     if not args.scenario_dir.is_dir():

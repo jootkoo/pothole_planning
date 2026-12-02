@@ -137,6 +137,11 @@ Benchmark/results_generated/
 
 ### Planner labels and training data
 
+To generate PNG graphs from an existing run, use
+`python Benchmark/benchmark.py --plot-results Benchmark/results_compact/raw_results.csv`.
+The graphs are saved in a `graphs/` directory beside the CSV. Use `--output`
+to place the graphs under a different directory.
+
 Each input JSON represents one experiment. Vehicle variants of the same road can receive different labels. The benchmark ranks planners with at least one validated success in this order:
 
 1. Higher fraction of successful trials.
