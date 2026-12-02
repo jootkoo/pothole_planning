@@ -1,0 +1,548 @@
+{
+  "potmix_root": "potmix-dataset\\pothole-mix",
+  "reference_images": 4340,
+  "pothole600_images": 600,
+  "hash_distance_cutoff": 8,
+  "method": "File SHA-256, decoded RGB SHA-256, and 63-bit low-frequency DCT perceptual hash.",
+  "frames": {
+    "dataset1/01": {
+      "rgb_sha256": "2c74076ee5b21b6ce8e66e797aa060c5873326d2c018658a5cc1d5136b338b44",
+      "flagged": true,
+      "matches": [
+        {
+          "potmix_id": "validation/pothole600/0155",
+          "type": "visual_candidate",
+          "hash_distance": 6
+        }
+      ],
+      "nearest_potmix_id": "validation/pothole600/0155",
+      "nearest_hash_distance": 6
+    },
+    "dataset1/02": {
+      "rgb_sha256": "91e46fb2d3ce25c3a6c8dd9024efa39058ae18476b7e4f21512a024d9cf8dde2",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0059",
+      "nearest_hash_distance": 10
+    },
+    "dataset1/03": {
+      "rgb_sha256": "60e98b3834e121a8bb915c5c43448b9089e2a6cb657dc9c83d17f895fc647787",
+      "flagged": true,
+      "matches": [
+        {
+          "potmix_id": "training/pothole600/0165",
+          "type": "visual_candidate",
+          "hash_distance": 6
+        },
+        {
+          "potmix_id": "validation/pothole600/0030",
+          "type": "visual_candidate",
+          "hash_distance": 4
+        },
+        {
+          "potmix_id": "testing/pothole600/0088",
+          "type": "visual_candidate",
+          "hash_distance": 6
+        },
+        {
+          "potmix_id": "testing/pothole600/0112",
+          "type": "visual_candidate",
+          "hash_distance": 6
+        }
+      ],
+      "nearest_potmix_id": "validation/pothole600/0030",
+      "nearest_hash_distance": 4
+    },
+    "dataset1/04": {
+      "rgb_sha256": "cffffcce084d3831e15551f40343fc2b0193720336d44188fca57b0d146d5605",
+      "flagged": true,
+      "matches": [
+        {
+          "potmix_id": "testing/pothole600/0088",
+          "type": "visual_candidate",
+          "hash_distance": 6
+        },
+        {
+          "potmix_id": "testing/pothole600/0112",
+          "type": "visual_candidate",
+          "hash_distance": 6
+        }
+      ],
+      "nearest_potmix_id": "testing/pothole600/0088",
+      "nearest_hash_distance": 6
+    },
+    "dataset1/05": {
+      "rgb_sha256": "da980ede275a206ab0a959193968324ca53aeba82431cb7fec03aa5c1863d627",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0081",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/06": {
+      "rgb_sha256": "4747faa829e41a72bdacfeca94559df5b01e2a48fd11f86aff71290e25e7c410",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0119",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/07": {
+      "rgb_sha256": "152b12feb7786ce1a90fae601c66a4823e85b81ea60294879bf6fc131aa978d3",
+      "flagged": true,
+      "matches": [
+        {
+          "potmix_id": "validation/pothole600/0030",
+          "type": "visual_candidate",
+          "hash_distance": 8
+        },
+        {
+          "potmix_id": "validation/pothole600/0097",
+          "type": "visual_candidate",
+          "hash_distance": 8
+        },
+        {
+          "potmix_id": "testing/pothole600/0088",
+          "type": "visual_candidate",
+          "hash_distance": 8
+        }
+      ],
+      "nearest_potmix_id": "validation/pothole600/0030",
+      "nearest_hash_distance": 8
+    },
+    "dataset1/08": {
+      "rgb_sha256": "729639763f4a73387fd903cbfcc113197d2f869332a1ebb688820dd55f7d2390",
+      "flagged": true,
+      "matches": [
+        {
+          "potmix_id": "validation/pothole600/0030",
+          "type": "visual_candidate",
+          "hash_distance": 6
+        },
+        {
+          "potmix_id": "validation/pothole600/0155",
+          "type": "visual_candidate",
+          "hash_distance": 8
+        },
+        {
+          "potmix_id": "testing/pothole600/0088",
+          "type": "visual_candidate",
+          "hash_distance": 8
+        }
+      ],
+      "nearest_potmix_id": "validation/pothole600/0030",
+      "nearest_hash_distance": 6
+    },
+    "dataset1/09": {
+      "rgb_sha256": "a119abc5c461ac04411a1d8d65e532c19cd7164bc2cb1a4cb447af3c7d9504db",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0155",
+      "nearest_hash_distance": 18
+    },
+    "dataset1/10": {
+      "rgb_sha256": "5dad8ad0efb5c3ff3028f91b6e928d5f814ce6286099a8fc35fbc268a0a2ebea",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0007",
+      "nearest_hash_distance": 18
+    },
+    "dataset1/11": {
+      "rgb_sha256": "934f1f37a16c7550f567293b228aad338dd9897245ebdbd1e1396f0a0fa73c38",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0218",
+      "nearest_hash_distance": 10
+    },
+    "dataset1/12": {
+      "rgb_sha256": "eaa5531ec3804f30fcc76eece8df7fc28e4373f83c2d5b46ec1e513adee743cb",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0122",
+      "nearest_hash_distance": 14
+    },
+    "dataset1/13": {
+      "rgb_sha256": "417edf7b44eb9913f0666b1a9c6f4a62d4e7d108c01eb9ef8209965f4463429a",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0003",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/14": {
+      "rgb_sha256": "fe53a7c72855d4a9bf866ac0bc07cb1ba915e155941ff2b0b13eb1a30d7536fb",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/cracks-and-potholes-in-road/1025773_RS_386_386RS169832_08605",
+      "nearest_hash_distance": 18
+    },
+    "dataset1/15": {
+      "rgb_sha256": "c51f5f0036a2b6aa8e294503e9b9d22f619f0891107f5d803d37db93b983ff1f",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0097",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/16": {
+      "rgb_sha256": "968e877f2b39dd908874f5dedf2d3cc70a4123bf775bc345c45244134e844f14",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0165",
+      "nearest_hash_distance": 16
+    },
+    "dataset1/17": {
+      "rgb_sha256": "4d18f1a90f7b65c248111f0e3e60eea1a86027fb11f3ea2070a78219e6f86ee1",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0118",
+      "nearest_hash_distance": 14
+    },
+    "dataset1/18": {
+      "rgb_sha256": "7eb36e2ddd8394cdbf9350fab17fbbac62e279b638551bb9a833a05c35f9aee3",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0232",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/19": {
+      "rgb_sha256": "7ab717f62e0d714b7545cb428374a9bf639f06e2ad10440f12636d0b4edf432b",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0237",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/20": {
+      "rgb_sha256": "56c18050bf8f277a24d6bae600369c69fcea77c9dba555912c8ba75a3e4c8a12",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0040",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/21": {
+      "rgb_sha256": "2e5e6cabb487fc106baeeb202bfee1151a9053cca70d2accf3c062b3b154bb9c",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0007",
+      "nearest_hash_distance": 12
+    },
+    "dataset1/22": {
+      "rgb_sha256": "dbc7b965ac416936c87a521e687ad37db402347e2072100ba3054cf43529a528",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/crack500/20160307_164319",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/01": {
+      "rgb_sha256": "af97ab5ac30e1829a14dbe8de5f3044ef8566a6f7f6f56321d89d9880bb67d7c",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0083",
+      "nearest_hash_distance": 10
+    },
+    "dataset2/02": {
+      "rgb_sha256": "bbfb7bc7d3eeb86e47c4117594bdba067b390345d6982760e99e059939867526",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0141",
+      "nearest_hash_distance": 10
+    },
+    "dataset2/03": {
+      "rgb_sha256": "1713c6b0c9bb182fcf8744eedffbd35dbf5271ff75c527c8545af3d5df95dc54",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0069",
+      "nearest_hash_distance": 10
+    },
+    "dataset2/04": {
+      "rgb_sha256": "1eec06f9ddadd0b011200a5cf5612908ce884d7667692fc9f8984a2d0f0225d8",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0122",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/05": {
+      "rgb_sha256": "f9c276d74dbaaf7835abfdc722b1ea938d0ddd3382789685c0405db27fdf59fb",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0067",
+      "nearest_hash_distance": 14
+    },
+    "dataset2/06": {
+      "rgb_sha256": "2f342fe779375dff1e08a2ecb4819f4a729e94b2bab3493cf9e467ab508851b0",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0008",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/07": {
+      "rgb_sha256": "a3fbfd381fbb745241e80819e758f743460084621d16047e4abecc112a254752",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/crack500/20160328_152336",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/08": {
+      "rgb_sha256": "93494c6a85a3bd14b18c7553d01318e5f72784b85a7a38f6c106298725e76b3e",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0083",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/09": {
+      "rgb_sha256": "89877d9d86e8c2133f268dd1f159604ef72a6e278a219cf3fea347651e0d4da8",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0172",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/10": {
+      "rgb_sha256": "2b119320812dd316a97def3d0108ce5651628910f78c5bbbbb54e7c0e8dcd312",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/cracks-and-potholes-in-road/1025908_RS_386_386RS169832_09280",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/11": {
+      "rgb_sha256": "d276e83bef699f4a7d9f1467aef5f98c37f341c99878a8029d51d1d1e51e0b2d",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/cnr-road-dataset/007",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/12": {
+      "rgb_sha256": "36d7c0c7f1a9cef33869c83c60641f36cc454ac7694fd5a103955560bf784fbd",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0039",
+      "nearest_hash_distance": 14
+    },
+    "dataset2/13": {
+      "rgb_sha256": "da7618324ac3dc5ef5763f84e83ce401b96a7fb0211ceb2abc67681883f3ca7b",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0135",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/14": {
+      "rgb_sha256": "85bb00f0be516e1a67fc7b412094529ba1576941bda0a6accbfaf93133127369",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/edmcrack600/494",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/15": {
+      "rgb_sha256": "554c4d3751f84daf1f083a282724028d4168e70b35dce6ba6c8c7bfdc729ac7a",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/edmcrack600/030",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/16": {
+      "rgb_sha256": "ca79d80fc6d4796e09cc70399927238eaa1ae6b02fec89380edc2108a11fad0d",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/crack500/20160407_163522",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/17": {
+      "rgb_sha256": "f3f1e1e2e65a8e46a589fe1adf826f66c69eba2c40b057a5b7aff1b4dee38c9c",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0104",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/18": {
+      "rgb_sha256": "5e0b208a0a3c5d13e68111aca6a99d4f8d4d4c9a7701e7a9c5cfc36ac0b21fd5",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/crack500/20160306_104522",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/19": {
+      "rgb_sha256": "eaad7b574f77993bfdf33f604e2d85ee7e6063b5aecc0f374b634b4de382fe65",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0155",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/20": {
+      "rgb_sha256": "af6689281176f4fbd49191badd7682261029cb1924c95f9e777738205c924473",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0047",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/21": {
+      "rgb_sha256": "fb03f90c1e49136f0467fb8f761c799f9546cd1d351759c4277ecda076fa64a9",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0172",
+      "nearest_hash_distance": 12
+    },
+    "dataset2/22": {
+      "rgb_sha256": "cd158bb92596483ce8cb8835d553f9b0cf295310439b8d7104b6db54e6345515",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/edmcrack600/179",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/23": {
+      "rgb_sha256": "8df34d855a79a76a7ea4e7e59301433a0c64bcbf2789a90f0ddb3a270a8507ad",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/edmcrack600/051",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/24": {
+      "rgb_sha256": "0109fb411bc6703e8d434f9ca8f357ae2493a4670151b9f4e9e0814afa639c0b",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/edmcrack600/546",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/25": {
+      "rgb_sha256": "785d840c9f804fa580f216fbfa95ede16eaa8386ec56b6b82e7c2de8b4f368cb",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/edmcrack600/493",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/26": {
+      "rgb_sha256": "0625873597ee693a9f0c6abf7b271bd595b6ea89efbf7c52ff80b4b54315474a",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0224",
+      "nearest_hash_distance": 12
+    },
+    "dataset2/27": {
+      "rgb_sha256": "006ab91a5e85d9e2b689fb3d18b92b56657cc121f1ac4231bf70c9a51f5c85d1",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/edmcrack600/016",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/28": {
+      "rgb_sha256": "f98fbb94ad515db6f35dd8902da49738aa08c6a306ce5a9b91e6b8b49b2cbdfb",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0172",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/29": {
+      "rgb_sha256": "6a3bfcc2ba24bef8ba9cfa61fa48fd6f0de84a268c74b457e3d0d4a981c8930d",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0207",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/30": {
+      "rgb_sha256": "2158961afedf3da25b019f7a0adaffc1058406e5f7679d8c2c4da943eef65b86",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0107",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/31": {
+      "rgb_sha256": "390fca67f8701bb8d79f820d02163cee4a823e2ecf7c776d5991e088eaa4d0a5",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/crack500/20160326_150319",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/32": {
+      "rgb_sha256": "b9cf41845015130dce07c715ac3f21aa385097dec5fe5b22f1a1ace38b57f94a",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0057",
+      "nearest_hash_distance": 14
+    },
+    "dataset2/33": {
+      "rgb_sha256": "185466bd8444900b1830cb5b0a6ce89624f23b256c62dbca9deb7a713e91c907",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/edmcrack600/353",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/34": {
+      "rgb_sha256": "f2d78ba84a82c5fccb14aeac42feed57de96816d64e820012db5793acf1f7495",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/crack500/20160402_150938",
+      "nearest_hash_distance": 20
+    },
+    "dataset2/35": {
+      "rgb_sha256": "2b249cbe7e417b86749ae79ca9d1cf46343d6eb8c11e6c4a1d1d26c5dee8871d",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0039",
+      "nearest_hash_distance": 14
+    },
+    "dataset2/36": {
+      "rgb_sha256": "653a0e89cb191c5ca63086c5ba44c7cdd1f5bda9cf7e8ab7862e368b6b41d6fd",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0025",
+      "nearest_hash_distance": 14
+    },
+    "dataset2/37": {
+      "rgb_sha256": "cc6602d69ed5e7f6d73ab95dfccb2196de3caa1be4865a0597d9bb0db165ca88",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0114",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/38": {
+      "rgb_sha256": "bf5bca71ae5110c005d6b2698216b0055268c2fe5edaddf799d20c4709f2e5f5",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0113",
+      "nearest_hash_distance": 18
+    },
+    "dataset2/39": {
+      "rgb_sha256": "bfd059ab833c95eff50566e689be564646749e47d8312da30b63c962110a85c3",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "training/pothole600/0155",
+      "nearest_hash_distance": 16
+    },
+    "dataset2/40": {
+      "rgb_sha256": "0731ffde037ced623a0f828929f1ce146267013588bf7192101e15b592a09787",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0157",
+      "nearest_hash_distance": 16
+    },
+    "dataset3/01": {
+      "rgb_sha256": "1a9c5338a766367f511e1cdfeb606e217c8adeebe52cf3bbe10ec54d50e74954",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0021",
+      "nearest_hash_distance": 16
+    },
+    "dataset3/02": {
+      "rgb_sha256": "6c01c24d9926b3390cfdbc0d3f6a83be343aa2297f8e8db832c128d59e9ac296",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0021",
+      "nearest_hash_distance": 16
+    },
+    "dataset3/03": {
+      "rgb_sha256": "bd5e374f0c6d3b759a3c9564788a1eebbf2da824d7c981a3ae1f456970a982fe",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0167",
+      "nearest_hash_distance": 12
+    },
+    "dataset3/04": {
+      "rgb_sha256": "f15a464f24395356d70a3f008063603c98c11cc59bdb05b9e453399df999ef43",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "testing/pothole600/0167",
+      "nearest_hash_distance": 12
+    },
+    "dataset3/05": {
+      "rgb_sha256": "86ede4159caa4429295b8306b7ea454c5117efa36ba244eb1f297051be930a44",
+      "flagged": false,
+      "matches": [],
+      "nearest_potmix_id": "validation/pothole600/0149",
+      "nearest_hash_distance": 14
+    }
+  }
+}

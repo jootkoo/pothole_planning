@@ -1,71 +1,37 @@
 # PotNet issues and fixes
 
-## Interrupted learning signal
+The published 256 × 256 checkpoint is the handoff baseline. Use its **0.73** cutoff for the initial ZED run and compare **0.50** on the same recording. The project has exercised segmentation and shared 3D reconstruction on real offline stereo frames. Physical measurement accuracy and live performance still need measured ZED recordings.
 
-In the earlier 20-epoch run, the diagnostic inputs produced zero activations at two decoder stages. Encoder convolutions 2 through 7 had zero weight gradients on the probe, and 37 of 46 parameter tensors had identical values between epochs 19 and 20. Most encoder layers received no learning signal on those examples.
+## Training stalled and masks collapsed
 
-The checkpoint from the corrected 20-epoch run showed finite, nonzero gradients in all seven encoder convolutions on the training probe. The deepest convolution's gradient norm was 0.2607. A separate four-image check reached 0.9610 foreground IoU after 120 updates on the selected training images, with zero false-positive pixels on the two crack-only examples.
+Early training produced zero gradients in encoder convolutions 2–7 on the diagnostic probe. Some runs predicted an empty pothole mask. A weighted-loss trial went in the other direction and marked 99.52% of validation pixels as potholes. Its 99.90% recall came with only 0.0161 IoU, exposing why recall alone was misleading.
 
-## Predictions collapsed to empty or nearly full masks
+The residual decoder restored a usable learning signal through all seven encoder convolutions. The corrected 20-epoch baseline reached **0.3624 IoU** on the 496-image validation split. A four-image check reached **0.9610 IoU** on its training examples and produced zero false-positive pixels on its two crack-only images.
 
-The earlier 20-epoch baseline reached a best validation IoU of 0.0338 and ended at 0.0067. In a separate five-epoch comparison, the original loss produced empty validation masks at threshold 0.5. The weighted loss marked 99.52% of validation pixels as potholes, giving 99.90% recall and only 0.0161 IoU.
+## Small potholes and difficult backgrounds needed better supervision
 
-After correction, the best 20-epoch checkpoint predicted potholes on 1.550% of validation pixels. The labeled potholes occupied 1.602%. Predicted area measures coverage, and the overlap metrics below measure how much of that coverage matched the labels.
+Pooling Dice across the batch gave large pothole masks more influence. The published run used a Dice contribution per pothole-positive image, supervised background on every image, increased the sampling of positives from the difficult road-image source, and repeated **160 verified hard negatives from 18 road groups**.
 
-| Corrected 20-epoch baseline at threshold 0.50 | Result across 496 images |
-| --- | ---: |
-| Foreground IoU | 0.3624 |
-| Dice | 0.5320 |
-| Precision | 0.5410 |
-| Recall | 0.5233 |
-| False-positive pixel rate on 208 negative images | 0.363% |
+Label review confirmed that the Pothole Mix red pixels matched the original binary pothole masks in 30 reviewed frames. The binary task treats cracks and generic road pixels as background. Some source pothole labels covered repair-like pavement, and the model still missed portions of visible potholes. The review prioritized checking difficult annotations and collecting verified small and shadowed openings on distinct roads.
 
-## Misleading evaluation reports
+The epoch-19 checkpoint reached **0.4123 validation IoU**. Recalculating its batch-normalization running statistics on all **3,340 original training images** raised that to **0.4455** at cutoff 0.50. False-positive pixels fell from 167,692 to 159,603, and missed pothole pixels fell from 236,886 to 217,640. [Published checkpoint metrics](checkpoints/potnet_potmix256_metrics.json)
 
-An earlier short trial listed full-dataset counts even though it used 128 training images and 70 validation images. The corrected reporting distinguishes that subset from the full experiment, which used 3,340 training images and 496 validation images.
+## Evaluation needed consistent inputs and scoring
 
-An early visual review also misread white mask regions. The corrected interpretation identifies white as predicted pothole foreground. Subsequent reports include predicted foreground area, precision, IoU, and false positives alongside recall, making empty or nearly full masks easier to identify.
+Earlier reports mixed subset and full-dataset counts, and a visual review misread white pixels in the displayed binary masks. Reports now identify the evaluated split and scoring grid, explain that white marks predicted foreground, and show IoU, precision, recall, predicted area and false positives together. IoU measures overlap between predicted and labeled masks.
 
-## Small potholes were missed and road texture produced false positives
+| Published checkpoint at cutoff 0.50 | Images | Model input | Scoring grid | IoU |
+| --- | ---: | --- | --- | ---: |
+| Pothole Mix validation | 496 | 256 × 256 | 256 × 256 | 0.4455 |
+| Pothole-600 validation subset | 180 | 256 × 256 | 256 × 256 | 0.5959 |
+| Pothole-600 validation subset | 180 | 400 × 400 | 256 × 256 | 0.4888 |
 
-Large masks contributed more to the pooled training overlap than small masks.
-The published run gave each pothole-positive image an equal overlap
-contribution and continued to supervise background pixels on every image.
-Training repeated positives from Cracks and Potholes in Road Images and
-included 160 verified negative frames from 18 road groups that an earlier
-checkpoint had misclassified. The resulting epoch-19 checkpoint reached
-0.4123 IoU on all 496 validation images before recalibration.
+Increasing the model input to 400 × 400 on those same Pothole-600 frames nearly doubled false-positive pixels. The handoff keeps the trained 256 × 256 input. PotMix validation selected **0.73** before official test scoring. It improved native PotMix test IoU from **0.1731 to 0.1950** and traded recall for precision. Many missed pixels already had very low probabilities, so lowering the cutoff alone recovered relatively few while increasing false positives. [Threshold results and error examples](reports/phase_15_threshold/REPORT.md)
 
-## Pothole mask alignment and label meaning needed verification
+## Offline stereo replay confirmed the geometry path and exposed remaining gaps
 
-The road-image source supplies separate road, crack, and pothole annotations.
-A pixel comparison of 30 reviewed frames found that the red Pothole Mix
-pixels matched the source's binary pothole masks exactly. Cracks and generic
-road pixels were treated as background for the binary task. The review still
-found repair-like patches inside some source pothole labels and incomplete
-predictions on visible potholes. The calibrated model's IoU on this source
-was 0.1171, with 145,839 missed pothole pixels on the validation grid.
+Fan supplies pixel-aligned XYZ points. ZED supplies synchronized left RGB, metric depth and camera intrinsics. Both routes now use the same reconstruction functions. The Fan loader verified registration and scale, and all **67 real stereo frames** passed ingestion. Direct XYZ and depth unprojection agreed on checked real frames.
 
-## Running statistics reflected the resampled training batches
+On Fan, the published checkpoint gave **0.4172 native IoU at 0.50** and **0.3986 at 0.73**. At 0.73, precision was higher and spurious regions fell from **105 to 80**, with fewer labeled pixels recovered. At 0.50, IoU remained **0.4085** after excluding five possible overlap frames. The two RTX 4090 checkpoints scored **0.3822** and **0.3078** at 0.50. All settings missed the five small labeled components, and the **0.80 IoU target remains open**.
 
-Re-estimating the running statistics from all 3,340 original training images
-raised global validation IoU from 0.4123 to 0.4455. False-positive pixels fell
-from 167,692 to 159,603, and missed pothole pixels fell from 236,886 to 217,640.
-The recalibrated checkpoint was reloaded and verified on the official
-validation split at a probability cutoff of 0.50.
-
-| Validation scope | Images | Input | IoU | Dice | Precision | Recall |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Pothole Mix | 496 | 256 x 256 | 0.4455 | 0.6164 | 0.6551 | 0.5821 |
-| Pothole-600 | 180 | 256 x 256 | 0.5959 | 0.7468 | 0.7025 | 0.7969 |
-| Pothole-600 | 180 | 400 x 400 | 0.4888 | 0.6566 | 0.5503 | 0.8138 |
-
-The Pothole-600 rows use the same weights and the same 256 x 256 ground-truth
-masks. The 400 x 400 logits were resampled before thresholding. On those
-frames, false-positive pixels rose from 114,160 to 224,959 at the larger
-input, despite a small recall gain. The published checkpoint uses the
-256 x 256 model input. Phase 1.5 froze the cutoff on validation before
-scoring the official test split. [Phase 1.5 results](reports/phase_15_threshold/REPORT.md)
-
-The training settings and validation commands are in the [checkpoint reproduction guide](training/README.md#reproduce-the-published-checkpoint).
-The full validation counts are in the [metrics record](checkpoints/potnet_potmix256_metrics.json).
+A bounding box's vertical span includes road slope. The shared reconstruction now also estimates depth perpendicular to the local road plane and gates experimental severity on measurement quality. At 0.73, 63 matched pairs passed the geometry checks and the mean absolute depth difference was **1.85 mm** between predicted-mask and labeled-mask estimates on the same stereo points. A controlled depth-bias test still changed the severity grade while passing the quality checks. The next field check needs independently measured openings, the intended forward-facing mount, and repeated captures to measure depth error and stability. [Fan benchmark and physical measurement limits](3D-reconstruction/FAN_2019.md)

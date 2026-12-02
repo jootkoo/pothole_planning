@@ -12,6 +12,7 @@ import numpy as np
 import torch
 
 from ._potnet import CHECKPOINT, INFERENCE_CONFIG, load_frame, zed_frames
+from .fan_evaluation import add_command as add_fan_command
 from .pipeline import compare_regions, load_policies, process_frame, save_result, write_json
 from .segmentation import PotNet
 from .synthetic import Cavity, photo_demo, render, save_frame
@@ -181,6 +182,7 @@ def main(argv=None):
     geometry = commands.add_parser("validate-geometry", help="Compare measured geometry with known ray-cast surfaces.")
     geometry.add_argument("--output", type=Path, required=True)
     geometry.set_defaults(action=validate)
+    add_fan_command(commands)
     args = parser.parse_args(argv)
     if args.command == "run":
         if args.limit is not None and args.limit < 1:

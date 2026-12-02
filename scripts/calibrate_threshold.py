@@ -69,7 +69,10 @@ def sweep(cache, baseline_counts):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/potnet_potmix256.pt"))
-    parser.add_argument("--baseline", type=Path, help="Saved 0.50 metrics sidecar for the checkpoint.")
+    baseline = parser.add_mutually_exclusive_group()
+    baseline.add_argument("--baseline", type=Path, help="Saved 0.50 metrics sidecar for the checkpoint.")
+    baseline.add_argument("--record-baseline", action="store_true",
+                          help="Record the official validation 0.50 baseline for a checkpoint without a sidecar.")
     parser.add_argument("--data-root", type=Path, help="Defaults to the data root stored in the checkpoint.")
     parser.add_argument("--output", type=Path, required=True, help="New directory for tables, plots, and config.")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
@@ -84,14 +87,16 @@ def main(argv=None):
 
     started = perf_counter()
     digest = checkpoint_sha256(args.checkpoint)
-    baseline_path = args.baseline or args.checkpoint.with_name(f"{args.checkpoint.stem}_metrics.json")
-    reference = json.loads(baseline_path.read_text(encoding="utf-8"))
-    if reference["sha256"] != digest or reference["threshold"] != BASELINE_THRESHOLD:
-        parser.error("The baseline must contain the 0.50 metrics for this checkpoint.")
+    reference = None
+    if not args.record_baseline:
+        baseline_path = args.baseline or args.checkpoint.with_name(f"{args.checkpoint.stem}_metrics.json")
+        reference = json.loads(baseline_path.read_text(encoding="utf-8"))
+        if reference["sha256"] != digest or reference["threshold"] != BASELINE_THRESHOLD:
+            parser.error("The baseline must contain the 0.50 metrics for this checkpoint.")
     model, checkpoint = load_checkpoint_model(args.checkpoint, device)
     run = checkpoint["run_config"]
     size = (run["height"], run["width"])
-    if size != tuple(reference["validation"]["input_size"]):
+    if reference is not None and size != tuple(reference["validation"]["input_size"]):
         parser.error("The checkpoint and baseline validation grid differ.")
     torch.set_num_threads(run["threads"])
     data_root = args.data_root or Path(run["data_root"])
@@ -101,11 +106,13 @@ def main(argv=None):
         cache = validation_cache(args.validation_cache, validation, digest)
     else:
         cache = cache_predictions(model, validation, *loader)
-    if len(cache.ids) != reference["validation"]["images"]:
-        raise ValueError("Validation image count differs from the baseline.")
     baseline_counts = count_frames(cache, (BASELINE_THRESHOLD,))
-    verify_baseline(summarize(cache, (BASELINE_THRESHOLD,), baseline_counts), reference["validation"])
-    print(f"Matched baseline counts exactly on {len(cache.ids)} validation images and every source.", flush=True)
+    baseline_rows = summarize(cache, (BASELINE_THRESHOLD,), baseline_counts)
+    if reference is not None:
+        if len(cache.ids) != reference["validation"]["images"]:
+            raise ValueError("Validation image count differs from the baseline.")
+        verify_baseline(baseline_rows, reference["validation"])
+        print(f"Matched baseline counts exactly on {len(cache.ids)} validation images and every source.", flush=True)
 
     thresholds, fine, counts = sweep(cache, baseline_counts)
     rows = summarize(cache, thresholds, counts)
@@ -123,6 +130,13 @@ def main(argv=None):
         "reason": reason,
     }
     args.output.mkdir(parents=True)
+    if args.record_baseline:
+        by_source = {row["source"]: row for row in baseline_rows}
+        write_json(args.output / "baseline.json", {
+            "sha256": digest, "threshold": BASELINE_THRESHOLD,
+            "validation": {"input_size": list(size), "images": len(cache.ids),
+                           "overall": by_source.pop("overall"), "by_source": by_source},
+        })
     config_path = args.output / "inference.json"
     write_json(config_path, inference)
     frozen = InferenceConfig.load(config_path)
@@ -161,7 +175,8 @@ def main(argv=None):
     write_json(args.output / "summary.json", {
         "checkpoint": args.checkpoint.name, "checkpoint_sha256": digest,
         "device": str(device), "torch_version": str(torch.__version__), "validation_images": len(validation),
-        "baseline_counts_match": True, "checkpoint_unchanged": checkpoint_sha256(args.checkpoint) == digest,
+        "baseline_counts_match": True if reference is not None else None,
+        "checkpoint_unchanged": checkpoint_sha256(args.checkpoint) == digest,
         "coarse_thresholds": list(COARSE_THRESHOLDS), "fine_thresholds": list(fine),
         "small_pothole_max_target_fraction": SMALL_AREA_FRACTION, "small_detection_min_iou": SMALL_DETECTION_IOU,
         "candidates": options, "selected_threshold": frozen.threshold, "selection_reason": reason,

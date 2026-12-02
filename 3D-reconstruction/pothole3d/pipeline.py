@@ -13,15 +13,23 @@ from .severity import SeverityPolicy, assess
 
 
 def process_frame(frame, segmenter, geometry_policy, severity_policy, *, acquisition_ms=0, ground_truth=False):
-    start = perf_counter()
+    # A benchmark can supply its label as a mask to measure it on the same stereo frame.
     if ground_truth:
         if frame.ground_truth_mask is None:
             raise ValueError(f"{frame.frame_id} has no aligned ground_truth_mask.")
-        mask = frame.ground_truth_mask
-        timing = {"preprocessing_ms": 0.0, "inference_ms": 0.0, "restoration_ms": 0.0}
+        mask, config, timing = frame.ground_truth_mask, None, None
     else:
-        mask, _probabilities, timing = segmenter.predict(frame.rgb)
+        mask, _, timing = segmenter.predict(frame.rgb)
+        config = segmenter.config
+    report, regions = process_mask(frame, mask, geometry_policy, severity_policy,
+                                   config=config, timing=timing, acquisition_ms=acquisition_ms)
+    return report, mask, regions
 
+
+def process_mask(frame, mask, geometry_policy, severity_policy, *, config=None, timing=None, acquisition_ms=0):
+    """Run shared measurement on one native mask, including cached model predictions."""
+    if timing is None:
+        timing = {"preprocessing_ms": 0.0, "inference_ms": 0.0, "restoration_ms": 0.0}
     before_geometry = perf_counter()
     regions, quality = reconstruct(frame, mask, geometry_policy)
     before_severity = perf_counter()
@@ -34,9 +42,9 @@ def process_frame(frame, segmenter, geometry_policy, severity_policy, *, acquisi
         "units": {"length": "m", "area": "m²"}, "intrinsics": vars(frame.intrinsics),
         "transforms": {name: value.tolist() if value is not None else None for name, value in frame.transforms.items()},
         "segmentation": {
-            "source": "provided_ground_truth" if ground_truth else "potnet_rgb",
-            "threshold": None if ground_truth else segmenter.config.threshold,
-            "checkpoint_sha256": None if ground_truth else segmenter.config.checkpoint_sha256,
+            "source": "provided_ground_truth" if config is None else "potnet_rgb",
+            "threshold": config.threshold if config else None,
+            "checkpoint_sha256": config.checkpoint_sha256 if config else None,
         },
         **quality,
         "potholes": [region.result for region in regions],
@@ -44,10 +52,10 @@ def process_frame(frame, segmenter, geometry_policy, severity_policy, *, acquisi
             "acquisition_ms": acquisition_ms, **timing,
             "reconstruction_ms": (before_severity - before_geometry) * 1000,
             "severity_ms": (finished - before_severity) * 1000,
-            "total_ms": acquisition_ms + (finished - start) * 1000,
+            "total_ms": acquisition_ms + sum(timing.values()) + (finished - before_geometry) * 1000,
         },
     }
-    return report, mask, regions
+    return report, regions
 
 
 def compare_regions(predicted, truth, shape):
@@ -60,6 +68,7 @@ def compare_regions(predicted, truth, shape):
         truth_by_id[index] = region
     overlaps = []
     for predicted_region in predicted:
+        # Counting reference IDs under the predicted mask gives all intersections in one pass.
         labels, counts = np.unique(label_grid[predicted_region.rows, predicted_region.cols], return_counts=True)
         for label, intersection in zip(labels, counts, strict=True):
             if label:
@@ -70,6 +79,7 @@ def compare_regions(predicted, truth, shape):
     matches = []
     for iou, predicted_region, reference in sorted(overlaps, key=lambda item: item[0], reverse=True):
         a, b = predicted_region.result, reference.result
+        # Use each region once so a split prediction cannot claim the same label twice.
         if a["pothole_id"] in matched_predictions or b["pothole_id"] in matched_truth:
             continue
         matched_predictions.add(a["pothole_id"])
@@ -77,6 +87,8 @@ def compare_regions(predicted, truth, shape):
         matches.append({
             "predicted_id": a["pothole_id"], "ground_truth_id": b["pothole_id"], "mask_iou": iou,
             "predicted_severity": a["severity"], "ground_truth_severity": b["severity"],
+            "predicted_depth_severity": a["depth_severity"], "ground_truth_depth_severity": b["depth_severity"],
+            "both_measurements_reliable": a["measurement_reliable"] and b["measurement_reliable"],
             "predicted_minus_ground_truth": {
                 key: a[key] - b[key] if a[key] is not None and b[key] is not None else None
                 for key in ("width_m", "length_m", "depth_m", "area_m2")

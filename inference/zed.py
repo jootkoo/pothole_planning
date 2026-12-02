@@ -55,12 +55,14 @@ def zed_frames(svo=None, *, start=0, vehicle_from_camera=None, world_from_tracki
         point_cloud = sl.Mat() if xyz else None
         runtime = sl.RuntimeParameters()
         ordinal = start
+        # Reuse SDK buffers across frames. Each Frame owns its RGB and measurement arrays.
         while True:
             status = camera.grab(runtime)
             if svo is not None and status == sl.ERROR_CODE.END_OF_SVOFILE_REACHED:
                 return
             if status != sl.ERROR_CODE.SUCCESS:
                 raise RuntimeError(f"ZED frame grab failed: {status}")
+            # These reads refer to the same grab and therefore the same rectified image grid.
             retrieved = [
                 camera.retrieve_image(image, sl.VIEW.LEFT),
                 camera.retrieve_measure(depth, sl.MEASURE.DEPTH),
@@ -73,6 +75,7 @@ def zed_frames(svo=None, *, start=0, vehicle_from_camera=None, world_from_tracki
             timestamp = camera.get_timestamp(sl.TIME_REFERENCE.IMAGE).get_nanoseconds()
             world_from_camera = None
             if tracking_enabled and camera.get_position(pose, sl.REFERENCE_FRAME.WORLD) == sl.POSITIONAL_TRACKING_STATE.OK:
+                # Convert SDK tracking coordinates to the supplied Z-up frame.
                 tracked_pose = rigid_pose(pose.get_translation().get(), pose.get_orientation().get())
                 world_from_camera = world_from_tracking @ tracked_pose
             yield Frame(

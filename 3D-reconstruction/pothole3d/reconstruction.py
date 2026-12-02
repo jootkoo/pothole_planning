@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ._potnet import OPTICAL, VEHICLE, WORLD, bounds, components, transform_points, valid_depth_pixels, world_points
+from ._potnet import OPTICAL, VEHICLE, WORLD, bounds, components, depth_band, transform_points, valid_depth_pixels, world_points
 from .road_surface import Plane, fit_plane, opening_geometry, ring_pixels
 
 
@@ -27,6 +27,7 @@ def coordinates(camera_points, frame):
     reference = next(name for name in (WORLD, VEHICLE, OPTICAL) if name in point_sets)
     centroids = {name: values.mean(axis=0).tolist() if len(values) else None for name, values in point_sets.items()}
     boxes = {name: bounds(values) for name, values in point_sets.items()}
+    vertical_span = boxes[WORLD]["extent_xyz_m"][2] if boxes.get(WORLD) else None
     camera = centroids[OPTICAL]
     vehicle = centroids.get(VEHICLE)
     return {
@@ -38,7 +39,8 @@ def coordinates(camera_points, frame):
         "distance_from_vehicle_m": float(np.linalg.norm(vehicle)) if vehicle is not None else None,
         "bounding_box": boxes[reference],
         "bounding_boxes": boxes,
-        "chaaban_vertical_span_m": boxes[WORLD]["extent_xyz_m"][2] if boxes.get(WORLD) else None,
+        "chaaban_vertical_span_m": vertical_span,
+        "chaaban_depth_band": depth_band(vertical_span) if vertical_span is not None else None,
     }
 
 
@@ -50,6 +52,7 @@ def valid_pixels(frame, policy):
 
 
 def points_at(frame, rows, cols):
+    # Fan supplies aligned XYZ directly. ZED depth can recover those same optical coordinates.
     if frame.xyz_m is not None:
         return frame.xyz_m[rows, cols].astype(np.float64)
     return world_points(rows, cols, frame.depth_m, frame.intrinsics, np.eye(4))
@@ -80,6 +83,7 @@ def reconstruct_region(frame, mask, valid, rows, cols, index, overlap, policy):
     if len(camera) < policy.min_depth_points or keep.mean() < policy.min_depth_fraction:
         return region
 
+    # Estimate the intact road using the ring around this opening, excluding all candidate masks.
     road_rows, road_cols = ring_pixels(rows, cols, mask, valid, frame.road_mask, policy)
     road = points_at(frame, road_rows, road_cols)
     region.road_points = road
@@ -98,6 +102,7 @@ def reconstruct_region(frame, mask, valid, rows, cols, index, overlap, policy):
     axes_transform = transform if transform is not None else frame.vehicle_from_camera
     forward = axes_transform[:3, :3].T[:, 0] if axes_transform is not None else np.array([0.0, 0.0, 1.0])
     opening, region.opening_points = opening_geometry(rows, cols, frame.intrinsics, plane, forward)
+    # Negative distances lie below the plane. The 95th percentile reduces sensitivity to isolated spikes.
     signed = plane.signed_distance(camera)
     depths = np.maximum(0.0, -signed)
     depth = float(np.percentile(depths, 95))

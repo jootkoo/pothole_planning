@@ -5,7 +5,7 @@ diagnostic, and hardware setup are project choices documented in
 [training/README.md](training/README.md), rather than claims about the
 original paper's segmentation method.
 
-This document describes the original encoder reproduction. The subsequent project decoder is implemented in `models/potnet_decoder.py`; its new design choices are documented in [models/README.md](models/README.md). The encoder itself retains the topology described below. The binary dataset loader is documented in [data/README.md](data/README.md). Later references to the decoder as future work describe the original encoder milestone.
+This document describes the original encoder reproduction. The encoder retains the topology below. See the [model guide](models/README.md) for the project decoder and the [data contract](README.md#data) for the binary dataset loader.
 
 Source: Dewangan, D.K. and Sahu, S.P. (2021), *PotNet: Pothole detection for autonomous vehicle system using convolutional neural network*, Electronics Letters 57, 53–56, [DOI 10.1049/ell2.12062, publisher full text](https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/ell2.12062). Architecture references below refer to Table 2; ReLU and the stride/padding wording are in the accompanying prose.
 
@@ -24,7 +24,7 @@ The supplied project handoff is project context. Its future segmentation, datase
 | Pool stride | **Inferred:** stride 2 reproduces each reported halving. The table lists pool kernel sizes but does not separately tabulate stride. |
 | Convolution bias | **Inferred from reported counts:** each count equals `(Cin × kernel_area + 1) × Cout`, so `bias=True`. |
 | Conv5 activation channels | **Apparent source typo:** row 16 says 100, whereas Conv5 and the following BN both say 150. Use 150; ReLU does not change channel count. No extra projection is invented. |
-| Dropout probabilities | **Unreported:** the two constructor arguments are required separately and the config stores `null` until explicitly supplied. `0.5` in examples is an illustrative user choice, not a paper value. |
+| Dropout probabilities | **Unreported:** the two constructor arguments are required separately. The project's published checkpoint uses 0.20 and 0.30. |
 | Dropout type | **Implementation choice:** PyTorch elementwise `nn.Dropout`, not spatial/channel dropout. The paper does not distinguish variants. |
 | BN numerical settings | **Unreported; PyTorch choices:** `eps=1e-5`, `momentum=0.1`, affine parameters enabled, running statistics tracked. Epsilon and momentum are configurable. PyTorch and Keras running-statistics conventions differ; no exact numerical cross-framework replication is claimed. |
 | Other convolution settings | **Implementation choices:** ordinary ungrouped convolution, dilation 1, zero padding. No extra convolutions, dilation, residual links, or pretrained components. |
@@ -52,4 +52,4 @@ PyTorch additionally stores three scalar integer `num_batches_tracked` buffers, 
 
 ## Scope of reproducibility
 
-This implementation reproduces the documented topology and Table 2 shapes while exposing unresolved numerical choices. It does not establish the authors' exact training setup, learned weights, classification accuracy, or segmentation performance. The unit tests and CLI verify architecture, shapes, parameter accounting, and differentiability. The future decoder and its training/evaluation remain separate work.
+This implementation reproduces the documented topology and Table 2 shapes while exposing unresolved numerical choices. The unit tests check encoder architecture, shapes, parameter accounting and differentiability. The [model guide](models/README.md) describes how the project trains a segmentation decoder with this encoder.

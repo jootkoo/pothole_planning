@@ -1,182 +1,143 @@
-# PotNet encoder and segmentation baseline
+# PotNet pothole perception
 
-The seven-convolution encoder follows Table 2 of Dewangan and Sahu (2021), retaining all six original pools. A project-designed decoder converts its features into one raw pothole score per pixel. The project includes RGB segmentation, threshold evaluation, and metric measurements from an aligned ZED depth frame. [PotNet paper](https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/ell2.12062)
+PotNet turns a road image into a pixel mask showing where it sees potholes. With aligned stereo data, it uses that mask to estimate each opening's position, width, length, area, depth and severity. The same measurement pipeline runs on saved frames, Fan 2019 stereo data and frames acquired through the ZED adapter.
 
-## Current segmentation checkpoint
+## Start here
 
-The calibrated PotNet-256 checkpoint reached **0.4455 IoU** on the full
-496-image Pothole Mix validation split. On the 180 Pothole-600 images within
-that split, the same checkpoint reached **0.5959 at 256 x 256** and
-**0.4888 at 400 x 400**. Both input sizes were scored against the same
-256 x 256 masks at the 0.50 cutoff.
+| If you want to | Open |
+| --- | --- |
+| Run a demo, train, replay a checkpoint or run tests | [PowerShell runbook](RUNBOOK.md) |
+| Follow the system from training through 3D output | [Workflow](#workflow) |
+| Trace the tensors, layers and skip connections | [Model architecture](models/README.md) |
+| Understand sampling, losses and checkpoints | [Training workflow](training/README.md) |
+| Inspect frame formats, measurement math or ZED acquisition | [3D reconstruction](3D-reconstruction/README.md) |
+| Review what was fixed and which measurements still need field evidence | [Issues and fixes](POTNET_ISSUES_AND_FIXES.md) |
 
-Phase 1.5 selected a **0.73** cutoff for native-grid inference. On the
-official test split, native-grid IoU rose from 0.1731 to 0.1950 across all
-sources and fell from 0.4065 to 0.3671 on Pothole-600. See the
-[threshold evaluation report](reports/phase_15_threshold/REPORT.md).
+## Workflow
 
-- [Trained checkpoint](checkpoints/potnet_potmix256.pt) and [validation metrics](checkpoints/potnet_potmix256_metrics.json)
-- [Calibrated inference config](configs/potnet_potmix256_inference.json)
-- [Evaluation and reproduction commands](training/README.md#reproduce-the-published-checkpoint)
-- [PotNet issues and fixes](POTNET_ISSUES_AND_FIXES.md)
-- [Threshold calibration commands](scripts/README.md#calibrate-the-saved-segmentation-threshold)
-- [Phase 2 ZED reconstruction and severity](3D-reconstruction/README.md)
-- [Decoder design](models/README.md) and [dataset setup](data/README.md)
-
-## Training and the desktop GPU
-
-Start with a fresh tiny-set learning check:
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.train_segmentation --mode overfit --device cpu --dropout-after-conv3 0 --dropout-after-conv5 0 --height 64 --width 64 --batch-size 4 --steps 200 --output runs/overfit_check
+```mermaid
+flowchart TD
+    Labels["PotMix RGB images and pothole labels"] --> Train["Train and select the encoder and decoder"]
+    Train --> Config["Calibrated checkpoint and cutoff"]
+    Config --> Model["PotNet RGB segmentation"]
+    Image["Road RGB image"] --> Prep["Resize RGB and scale pixel values"]
+    Stereo["Fan stereo, saved NPZ or ZED"] --> Frame["Validated left RGB and aligned metric geometry"]
+    Frame --> Prep
+    Prep --> Model
+    Model --> Mask["Sigmoid, restore to the original grid, apply cutoff"]
+    Mask --> Regions["Connected pothole regions"]
+    Regions --> Measure["Select stereo points and fit the road surface"]
+    Frame --> Measure
+    Measure --> Report["Position, opening size, depth, severity and quality"]
 ```
 
-Choose a new output directory for each run. Completed diagnostic artifacts are in `runs/overfit_4x64_v1/`, including `before.png`, `after.png`, `history.csv`, `best.pt`, `last.pt`, and `summary.json`. These weights are a sanity-check result rather than a generally trained pothole detector.
+### 1. Train and select a checkpoint
 
-The published model was trained on an RTX 3050. Set up a CUDA-enabled
-environment using [the desktop guide](training/README.md#2-set-up-the-desktop-for-gpu-training).
-The CLI supports `--device cuda`, `--device cpu`, and automatic selection.
+The training loader pairs an RGB image with its labeled mask. The mask has one value per pixel. Pothole pixels are 1, and the remaining pixels are 0. The loader resizes images bilinearly and masks with nearest-neighbor interpolation so the target stays binary. Training and validation use the same input size. [Data layout and labels](#data)
 
-Normal training updates on the official training split and selects a checkpoint on the separate validation split. It never opens the testing split. An example desktop command, after verifying CUDA:
+The published run trained the encoder and residual decoder together at **256 × 256** for **20 epochs** with **batch size 4**, **Adam at 0.001** and **seed 0**. The sampler increases exposure to labeled potholes from the difficult Cracks and Potholes in Road Images source and repeats selected background examples with known false positives. Sampling operates on the training split. The official validation split stays fixed for checkpoint selection.
 
-```powershell
-.\.venv\Scripts\python.exe -m scripts.train_segmentation --mode train --device cuda --dropout-after-conv3 0.2 --dropout-after-conv5 0.3 --height 128 --width 128 --batch-size 4 --epochs 20 --output runs/potnet_baseline
-```
+The objective adds **binary cross-entropy** and **positive-image Dice**, with Dice weight **1**. Binary cross-entropy checks every pixel, including background-only images. Positive-image Dice measures soft overlap per image containing potholes and averages across those images, so a large opening in one image has less influence over another image's contribution. Backpropagation updates the layers that produced the pixel scores.
 
-The example hyperparameters are project choices, not prescribed segmentation settings from the paper. Choose the training resolution and batch size after checking desktop VRAM.
+The saved weights came from epoch **19**, selected by overall validation IoU. A separate pass over the original training images refreshed the encoder's BatchNorm running statistics with dropout disabled. The threshold evaluator then swept cutoffs on validation. Its selection rule requires the best model-grid cutoff to gain at least **0.005 IoU** over **0.50** and maintain or improve IoU on restored masks. This selected **0.73**, which is stored with the input size and checkpoint SHA-256 in the inference config. The official test split is used after selection. [Training recipe](training/README.md) · [Threshold report](reports/phase_15_threshold/REPORT.md)
 
-## Check the model without training
+### 2. Prepare the RGB input
 
-Run the real-pair checker from the project root; the dropout rates are example choices:
+For inference, use the [published checkpoint](checkpoints/potnet_potmix256.pt) with its [inference config](configs/potnet_potmix256_inference.json). The loader reconstructs the saved architecture, loads its learned tensors and checks that the config matches the checkpoint contents and training input size. The model runs in evaluation mode, with dropout disabled and the stored BatchNorm statistics in use.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m scripts.check_segmentation --dropout-after-conv3 0.2 --dropout-after-conv5 0.3
-```
+The preprocessing function converts the image to RGB, resizes it bilinearly to 256 × 256, divides pixel values by 255 and arranges them in **batch, channels, height, width** order. For one frame the PyTorch tensor is **1 × 3 × 256 × 256**. A stereo frame also keeps its original rectified left image grid because the depth, points and camera calibration use that grid. The RGB tensor goes to the model. The geometry branch keeps the stereo measurements for later. [RGB preprocessing](data/potmix.py) · [Inference pipeline](inference/segmentation.py)
 
-The dataset defaults to `potmix-dataset/pothole-mix-v1.0-20220526/pothole-mix`. The checker writes `reports/potmix_training_preview.png` showing annotations and binary targets. Red pothole pixels become 1; green cracks and black background become 0.
+### 3. Extract features with the encoder
 
-The source leaves several settings unresolved. [PAPER_EXACT_VS_ASSUMED.md](PAPER_EXACT_VS_ASSUMED.md) records the published facts, shape-based inferences, apparent table typo, and implementation choices. In particular, neither dropout probability has a default: callers must choose both explicitly. No pretrained model or weights are used.
+Each convolution learns a set of local patterns, represented as channels of a feature map. A larger grid preserves detail about where a pattern appears. Max pooling takes the largest value in each 2 × 2 window and halves the grid so successive layers can work with a wider area of the image.
 
-## What it does
+Every encoder convolution uses stride 1 and padding that preserves its input grid, followed by ReLU. Batch normalization follows ReLU in **Conv4, Conv5 and Conv6**. The encoder saves feature maps after ReLU and any BatchNorm, before pooling and dropout. These saved maps feed the decoder.
 
-The encoder takes an RGB image through seven convolutional layers. Each layer applies adjustable filters and produces numerical **feature maps**. During training, these filters can learn patterns useful for recognizing potholes, such as edges, textures, and shapes.
+| Block | Kernel | Output channels | Saved grid | Grid sent to next block |
+| --- | --- | ---: | --- | --- |
+| Conv1 | 5 × 5 | 250 | 256 × 256 | 128 × 128 |
+| Conv2 | 5 × 5 | 250 | 128 × 128 | 64 × 64 |
+| Conv3 | 5 × 5 | 200 | 64 × 64 | 32 × 32 |
+| Conv4 | 3 × 3 | 200 | 32 × 32 | 16 × 16 |
+| Conv5 | 3 × 3 | 150 | 16 × 16 | 8 × 8 |
+| Conv6 | 3 × 3 | 150 | 8 × 8 | 8 × 8 |
+| Conv7 | 3 × 3 | 100 | 8 × 8 | 4 × 4 |
 
-Pooling gradually reduces the maps' height and width. For the paper's 64×64 input, the final output is 100 channels at 1×1 resolution. For a batch of one image, the tensor shape is `(1, 100, 1, 1)`.
+The published recipe applies **0.20** dropout after the Conv3 pool and **0.30** after the Conv5 pool during training. Pooling after Conv7 produces the encoder's final **100 × 4 × 4** tensor per image. [Encoder source](models/potnet_encoder.py) · [Paper reproduction notes](PAPER_EXACT_VS_ASSUMED.md)
 
-Intermediate maps retain spatial detail that the final 1×1 output cannot preserve on its own. The segmentation decoder combines deeper features with these earlier maps through skip connections to predict a label for each image pixel.
+### 4. Recover pixel detail with the residual decoder
 
-Each new model starts with randomly initialized weights. The saved four-image diagnostic shows that encoder and decoder can learn together, but it does not establish general pothole recognition. The encoder alone returns features; the complete encoder/decoder returns per-pixel logits.
+The decoder takes the final encoder tensor and rebuilds the image grid across six stages. At each stage it receives an encoder feature map at the target resolution, called a **skip connection**. The skip carries location and local detail that can help recover an opening's boundary.
 
-Other operations follow the published ordering:
+| Stage | Encoder skip | Output grid | Output channels |
+| --- | --- | --- | ---: |
+| 1 | Conv7 | 8 × 8 | 128 |
+| 2 | Conv5 | 16 × 16 | 96 |
+| 3 | Conv4 | 32 × 32 | 64 |
+| 4 | Conv3 | 64 × 64 | 48 |
+| 5 | Conv2 | 128 × 128 | 32 |
+| 6 | Conv1 | 256 × 256 | 16 |
 
-- ReLU adds the nonlinearity needed to learn complex patterns.
-- Batch normalization normalizes activations using batch or running statistics.
-- Dropout randomly zeros some activations during training as regularization. It is disabled in evaluation mode.
+A **1 × 1 convolution** on each input projects it to the stage's output channel count. The decoder branch is resized bilinearly to the skip's height and width. The stage adds the two aligned maps, then adds a learned correction made of **3 × 3 convolution → GroupNorm → ReLU → 3 × 3 convolution**. The direct sum provides a path for features and training gradients through each stage. Conv6 feeds Conv7 at the same 8 × 8 scale, so Conv7 supplies the skip at that scale.
 
-## What each file is for
+A final **1 × 1 convolution** maps the 16 channels to **one logit per pixel**, giving a tensor of shape `(N, 1, 256, 256)`. Sigmoid converts logits to values between 0 and 1. Bilinear interpolation with `align_corners=False` restores those probabilities to the original image grid. Pixels at or above **0.73** form the operational mask. Restore probabilities before thresholding so the decision is made at the same pixels used by stereo. Use **0.50** as the fixed comparison cutoff on the same frames. [Detailed layer and tensor walkthrough](models/README.md)
 
-| File | Purpose | When to use it |
-| --- | --- | --- |
-| `models/potnet_encoder.py` | The actual encoder and its feature-output interface | Import `PotNetEncoder` when building your segmentation model |
-| `models/potnet_decoder.py` | Project decoder and complete `PotNetSegmentation` model | Produce raw per-pixel logits from RGB inputs |
-| `data/potmix.py` | Binary pothole image/mask loader | Load the existing training, validation, and testing splits |
-| `scripts/check_segmentation.py` | Real-pair forward/backward check and annotation preview | Verify the loader and complete model together |
-| `scripts/train_segmentation.py` | Tiny-set diagnostic or normal training/validation CLI | Run optimizer updates and save results |
-| `training/segmentation.py` | Loss, metrics, optimization, evaluation and checkpoint helpers | Reusable training components |
-| `scripts/check_potnet_encoder.py` | Passes random input through the encoder and prints/checks output sizes and parameter counts | Run it to see and verify the encoder's outputs |
-| `tests/test_potnet_encoder.py` | 33 automated checks for layer configuration, execution order, shapes, gradients, and validation | Run after code changes to catch mistakes |
-| `configs/potnet_paper.json` | Explicit numerical settings; the two unreported dropout rates start as `null` | Record your chosen settings and pass the config to the checker |
-| `PAPER_EXACT_VS_ASSUMED.md` | Separates paper facts, shape-based inferences, and implementation choices | Review the architecture's provenance and reproduction limits |
-| `README.md` | Explanation, setup, architecture, API examples, and next project steps | Start here |
-| `requirements.txt` | Python dependencies | Install them in your environment |
+### 5. Measure potholes from the aligned stereo frame
 
-Both the script and the tests import the same encoder from `models`. Neither is a training program. The `__init__.py` files organize Python imports; `__pycache__` folders are generated automatically.
+The input adapters produce a shared `Frame` with native left RGB, optical depth in meters and matching camera intrinsics. Optional fields add XYZ, confidence, poses and masks. Each mask pixel can be associated with the corresponding stereo pixel by its row and column.
 
-Folder-specific guides explain the code and its commands: [unit tests](tests/README.md) and [shape/parameter checker](scripts/README.md).
+| Input | How the geometry enters the pipeline |
+| --- | --- |
+| Fan 2019 | The adapter verifies the organized point cloud's scale and alignment, recovers camera intrinsics and supplies its optical XYZ in meters. |
+| ZED SVO or live ZED | One SDK grab supplies rectified left RGB, optical depth, depth confidence and a timestamp. The shared geometry turns depth pixels into optical XYZ using the left calibration. The adapter can also read aligned SDK XYZ directly. |
+| Saved frame | An NPZ supplies the aligned image, depth and intrinsics, with optional XYZ, labels or measured pose. |
 
-Install the Python dependencies on the machine where you will run PotNet. Place the extracted Pothole Mix data at the path described in the dataset guide or pass its location with `--data-root`.
+1. **Find regions.** Pixels that touch horizontally, vertically or diagonally form a candidate. If a road mask is supplied, more than half of a candidate's pixels must overlap it. Each retained region is assessed separately.
+2. **Select usable points.** Keep finite positive optical depth and valid XYZ when supplied. With only depth and calibration, a pixel `(u, v)` at depth `Z` becomes `((u - cx) × Z / fx, (v - cy) × Z / fy, Z)` in camera coordinates. With a ZED confidence map, accept values from **0 through 50**. The default requires at least **10 valid points** and **60% valid coverage** inside the region.
+3. **Estimate the road around the region.** Take samples from a ring around the mask, with a **2-pixel** gap and **20-pixel** outer reach by default. Exclude all candidate pixels. RANSAC tests local planes and chooses one supported by the surrounding stereo points. The fit checks how many points agree and whether they cover enough of the road surface.
+4. **Measure the opening.** Compute each valid point's perpendicular distance below the plane, using zero for points on or above it. The **95th percentile** is the depression depth. Project the mask's pixel corners onto the plane to estimate opening length, width and area. The selected stereo points also provide a centroid and axis-aligned 3D bounds. Measured transforms let the output express location in vehicle or world coordinates.
+5. **Assign a severity grade.** Depth is **LOW** below 2 cm, **MODERATE** from 2 to 5 cm inclusive and **HIGH** above 5 cm. The size grade uses the largest of width divided by **0.40 m**, length divided by **0.60 m** and area divided by **0.20 m²**. A ratio of 1 starts MODERATE and a ratio of 2 starts HIGH. The higher grade becomes combined severity. Unreliable geometry and surfaces without a confirmed depression produce **UNKNOWN**. [Reconstruction architecture](3D-reconstruction/README.md#how-a-frame-becomes-a-measurement)
 
-## Install and verify
+### 6. Export and evaluate the result
 
-Open PowerShell in the project directory containing this README. If using the ZIP, extract it and open the extracted `PotNetEncoder` folder first. Python 3.11 is a suitable environment choice; it is not a paper setting.
+A processed frame produces `result.json`, `mask.png` and `point_cloud.npz`. The JSON records calibration, cutoff, valid-point coverage, timing and each candidate's measurements and severity. The mask records which pixels passed the cutoff. The point file attaches the valid optical XYZ samples to their component IDs. Optional figures show frame overlays and 3D geometry.
 
-The following commands install the **CPU build** for local development. For the GPU desktop, use the [CUDA setup instructions](training/README.md#2-set-up-the-desktop-for-gpu-training) instead of installing the CPU wheel.
+Evaluation uses two related checks. **Mask evaluation** counts correct pothole pixels, false positives and missed pixels on a specified grid. **Measurement comparison** applies predicted and labeled masks to the same stereo frame, then matches regions by mask overlap to quantify how changing the mask affects measurements. The Fan batch exports per-frame and aggregate results and records potential overlap with PotMix. [Output format and comparisons](3D-reconstruction/README.md#read-the-output) · [Fan benchmark](3D-reconstruction/FAN_2019.md)
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m scripts.check_potnet_encoder --dropout-after-conv3 0.5 --dropout-after-conv5 0.5
-```
+### 7. Move from offline replay to ZED acquisition
 
-**The two `0.5` values above are examples chosen for this invocation, not values reported by the authors.** The shape CLI uses random input and does not train or evaluate pothole recognition. Its optional `--height`, `--width`, `--batch-size`, `--threads`, and `--seed` arguments control the verification run. A small batch is appropriate; the paper's training batch size is not a smoke-test requirement.
+The shared frame format lets the same mask, plane fitting and grading code process ZED frames. Start with a recorded SVO using the existing adapter's **NEURAL** depth, **meters** and **optical image coordinates**. Check that the rectified left image, depth and intrinsics align. Compare 0.73 and 0.50 on the same recording at the intended camera position. Use independently measured openings to check field error and repeatability. Then measure acquisition, processing and dropped frames on the live system. The offline timing and the live 60 FPS target are tracked in the 3D guide. [ZED replay and live setup](3D-reconstruction/README.md#zed-camera-and-svo-input)
 
-The config intentionally keeps both dropout probabilities `null`. Fill them with your explicit choices, or supply CLI overrides:
+## Published settings and results
 
-Requirements are `torch>=2.2,<3`, `numpy>=1.26,<3`, `Pillow>=10,<13`, and `pytest>=8,<10`. NumPy supports array interoperability and Pillow loads/resizes dataset images. The encoder itself uses only PyTorch. Passing these checks does not imply recognition accuracy or segmentation performance.
+Start from the published **256 × 256** residual checkpoint with **0.73** for the initial stereo demo or acquisition replay. The **0.50** comparison measures how many additional pothole pixels are recovered and how many extra regions appear.
 
-The original encoder-only milestone was validated locally on CPU with Python 3.11, PyTorch 2.14.1+cpu, NumPy 2.4.6, and pytest 9.1.1 (the current suite has 61 passing cases and one locally skipped CUDA case):
+| Evaluation | Published result |
+| --- | --- |
+| Pothole-600 validation subset at 0.50, common 256 × 256 scoring grid | **0.5959 IoU** with 256 × 256 input and **0.4888** with 400 × 400 input |
+| Full PotMix validation at 0.50 on the model grid | **0.4455 IoU** |
+| Official PotMix test, native masks at 0.73 | **0.1950 IoU** |
+| Fan 2019, 67 real stereo frames on the native grid | **0.4172 IoU** at 0.50 and **0.3986** at 0.73. The 0.73 cutoff reduced spurious components from **105 to 80**. |
 
-```text
-33 passed in 4.23s
-PASS: all feature shapes and parameter counts match the documented interpretation.
-No broken requirements found.
-```
+IoU is the intersection of the predicted and labeled pothole pixels divided by their union. Compare scores using the same dataset, split, grid and cutoff. The **0.80 IoU** goal and independent field accuracy remain open. [Published pixel counts](checkpoints/potnet_potmix256_metrics.json) · [Threshold report](reports/phase_15_threshold/REPORT.md) · [Fan benchmark](3D-reconstruction/FAN_2019.md)
 
-The suite checks the actual execution order, layer settings, feature capture positions, 64×64/65×67/128×192 shapes, parameter/state counts, dropout modes, input validation, and backward propagation through the input, all parameters, and intermediate features.
+## Data
 
-## Architecture and output shapes
+Extract the Pothole Mix still images under `potmix-dataset/pothole-mix` or pass their actual split root with `--data-root`. Each of `training`, `validation` and `testing` contains source folders, each with `images` and `masks`. Pairs share a filename stem. The loader checks their dimensions and preserves stored orientation for both files. The official splits have **3,340 training**, **496 validation** and **504 test** pairs. Pothole-600 is included in PotMix. [Pothole Mix dataset](https://data.mendeley.com/datasets/kfth5g2xk3/2)
 
-Every convolution has stride 1 and a bias, followed by ReLU. Same-size convolution padding is inferred from Table 2's output sizes: 2 for 5×5 kernels and 1 for 3×3 kernels. Each listed pool is 2×2 with inferred stride 2. BN follows ReLU in blocks 4, 5, and 6. This preserves the source ordering, including the absence of pooling between convolutions 6 and 7.
+PotMix labels use **red** `(255,0,0)` for potholes, **green** `(0,255,0)` for cracks and **black** `(0,0,0)` for background. Red maps to 1. Green and black map to 0. The loader validates the palette before resizing the mask. [Dataset label mapping](https://gitlab.com/4ndr3aR/pothole-mix-segmentation/-/blob/main/shrec-22/evaluation/shrec-2022-evaluation.ipynb)
 
-For input `(N, 3, 64, 64)`:
+Fan 2019 is the published stereo replay dataset with **67 frames** across three subsets. Each sample has left RGB, a label, raw disparity and an organized point cloud. The Fan guide documents its separate label palette and scale checks. Keep local data under `fan2019_data/` and generated runs under `runs/`. [Fan dataset setup](RUNBOOK.md#fan-stereo)
 
-| Block | Convolution channels; kernel | Operations after convolution | Exported `blocks` shape | Exported `skips` shape |
-| --- | --- | --- | --- | --- |
-| 1 | 3→250; 5×5 | ReLU → pool | `(N,250,32,32)` | `(N,250,64,64)` |
-| 2 | 250→250; 5×5 | ReLU → pool | `(N,250,16,16)` | `(N,250,32,32)` |
-| 3 | 250→200; 5×5 | ReLU → pool → dropout | `(N,200,8,8)` | `(N,200,16,16)` |
-| 4 | 200→200; 3×3 | ReLU → BN → pool | `(N,200,4,4)` | `(N,200,8,8)` |
-| 5 | 200→150; 3×3 | ReLU → BN → pool → dropout | `(N,150,2,2)` | `(N,150,4,4)` |
-| 6 | 150→150; 3×3 | ReLU → BN | `(N,150,2,2)` | `(N,150,2,2)` |
-| 7 | 150→100; 3×3 | ReLU → pool | `(N,100,1,1)` | `(N,100,2,2)` |
+## Project layout
 
-The final tensor contains 100 channels at nominal stride 64. For supported inputs with height and width at least 64, floor-mode pooling gives spatial dimensions `(H // 64, W // 64)`. Other resolutions and rectangular inputs are implementation support, not evidence that the paper trained at those sizes. There is no resizing, normalization, or RGB conversion inside the model; supply floating NCHW RGB tensors with the model's dtype and device.
-
-The seven convolutions contain **3,800,050** parameters. PyTorch BN adds 1,000 trainable affine parameters, making **3,801,050 trainable encoder parameters**. The paper's **3,802,252** total belongs to its complete classifier and includes BN running statistics; the accounting is explained in the provenance document.
-
-## Python interface
-
-```python
-import torch
-from models.potnet_encoder import PotNetEncoder
-
-# These probabilities are explicit example choices; the paper does not supply them.
-encoder = PotNetEncoder(dropout_after_conv3=0.5, dropout_after_conv5=0.5)
-encoder.eval()
-images = torch.randn(1, 3, 64, 64)
-
-with torch.no_grad():
-    final_tensor = encoder(images)  # Tensor: (1, 100, 1, 1)
-    features = encoder(images, return_features=True)
-
-assert torch.equal(final_tensor, features.output)
-assert features.blocks["block7"] is features.output
-print(features.output.shape)           # (1, 100, 1, 1): final encoder output
-print(features.blocks["block1"].shape)  # (1, 250, 32, 32): complete block output
-print(features.skips["conv1"].shape)    # (1, 250, 64, 64): full-resolution skip
-print(features.skips["conv7"].shape)    # (1, 100, 2, 2): deepest pre-pool map
-```
-
-`return_features=True` returns a frozen `PotNetFeatures` dataclass with `.output`, `.blocks`, and `.skips`. The ordered `blocks` mapping contains `block1` through `block7` **after every operation in each block**, including pooling and dropout. The ordered `skips` mapping contains `conv1` through `conv7` **after ReLU and optional BN, before pooling and dropout**. These exports add no network operations. Outside a `no_grad()` context, tensors retain their computation graphs for future end-to-end training. `train()` and `eval()` retain normal PyTorch dropout and BN behavior.
-
-The training loop uses normal gradient tracking instead of `no_grad()`. Exported maps stay connected to the encoder's computation graph, so the decoder's loss updates the encoder too.
-
-## How the decoder connects
-
-The new decoder starts from `features.output`, progressively upsamples, and merges `features.skips` to recover spatial detail. It selects conv7, conv5, conv4, conv3, conv2, and conv1 at strides32/16/8/4/2/1. Convolutions 6 and 7 share a resolution, so conv6 is not treated as another scale. Upsampling matches actual skip dimensions, including for odd inputs. See [models/README.md](models/README.md) for the complete design.
-
-A 1×1 bottleneck at the paper's 64×64 input is insufficient by itself to preserve fine pothole boundaries; early maps provide the decoder with spatial detail. The complete model returns raw logits; inference can apply sigmoid and a chosen threshold to produce a mask after training. Larger inputs retain this encoder topology but increase cost: at fixed batch size, changing 64×64 to 256×256 increases early feature memory and convolution work roughly 16-fold, and 512×512 roughly 64-fold. The 250-channel early layers make small batches useful during development.
+| Folder | Responsibility |
+| --- | --- |
+| [`data/`](data/) | Image and label pairing, RGB preprocessing and binary target conversion |
+| [`models/`](models/) | Seven-block encoder and six-stage segmentation decoder |
+| [`training/`](training/) | Sampling, loss, optimization and training metrics |
+| [`evaluation/`](evaluation/) | Pixel counts, threshold sweep and diagnostic figures |
+| [`inference/`](inference/) | Checkpoint loading, native restoration, frame validation and stereo adapters |
+| [`3D-reconstruction/`](3D-reconstruction/) | Road-plane fitting, opening measurements, severity and saved-frame or camera replay |
+| [`scripts/`](scripts/) | Training, calibration and checkpoint evaluation command-line tools |
+| [`tests/`](tests/) and [`3D-reconstruction/tests/`](3D-reconstruction/tests/) | Regression and geometry checks covered by the root test command |

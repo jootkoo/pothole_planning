@@ -27,7 +27,7 @@ def binary_pothole_mask(mask: Image.Image) -> np.ndarray:
 
     Palette-mode masks are expanded to their RGB colors before interpretation.
     Mapping source: authors' TargetMaskConvertTransform in their evaluation
-    notebook; see data/README.md. This function does not threshold luminance.
+    notebook. See the Data section in the root README for the dataset layout.
     """
     rgb = np.asarray(mask.convert("RGB"))
     red = (rgb[..., 0] == 255) & (rgb[..., 1] == 0) & (rgb[..., 2] == 0)
@@ -110,6 +110,7 @@ class PotMixDataset(Dataset):
             image = rgb_tensor(source, self.image_size)
             binary = Image.fromarray(binary_pothole_mask(target))
             size = (self.image_size[1], self.image_size[0])  # PIL expects (W,H).
+            # Copy the nearest label so resizing keeps labels binary without blending classes.
             binary = binary.resize(size, resample=Image.Resampling.NEAREST)
             mask_array = np.array(binary, dtype=np.float32)
         return {

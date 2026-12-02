@@ -41,6 +41,8 @@ def rigid_pose(translation, quaternion):
 
 @dataclass
 class Frame:
+    # Every image, mask, and measurement uses the original rectified left grid.
+    # Depth stores the camera's forward Z coordinate, in meters.
     frame_id: str
     rgb: np.ndarray
     depth_m: np.ndarray
@@ -87,6 +89,7 @@ class Frame:
             if not np.allclose(z[valid], self.depth_m[valid], rtol=1e-4, atol=1e-4):
                 raise ValueError("The optical point cloud Z does not match the aligned depth map.")
             row, col = np.nonzero(valid)
+            # Check X and Y against calibrated rays to catch stale intrinsics or misaligned points.
             sample = slice(None, None, max(1, len(row) // 1024))
             row, col = row[sample], col[sample]
             expected = np.column_stack((
@@ -100,6 +103,7 @@ class Frame:
             if transform is not None:
                 setattr(self, name, camera_transform(transform))
         if self.vehicle_from_camera is not None and self.world_from_vehicle is not None:
+            # Apply camera-to-vehicle first, then vehicle-to-world.
             composed = self.world_from_vehicle @ self.vehicle_from_camera
             if self.world_from_camera is not None and not np.allclose(composed, self.world_from_camera, atol=1e-5):
                 raise ValueError("The direct world pose disagrees with the calibrated pose chain.")

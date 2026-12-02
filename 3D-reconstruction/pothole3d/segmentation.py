@@ -25,17 +25,24 @@ class PotNet:
             raise ValueError("PotNet expects a left RGB uint8 image of shape H×W×3.")
         return rgb_tensor(Image.fromarray(rgb), self.config.input_size).unsqueeze(0)
 
-    def predict(self, rgb):
+    def predict_probabilities(self, rgb):
         start = perf_counter()
         inputs = self.preprocess(rgb)
         preprocessed = perf_counter()
         probabilities = infer_probabilities(self.model, inputs, self.device)[0, 0].cpu()
         inferred = perf_counter()
+        # Keep the training-grid probabilities for metrics and restore a copy for stereo alignment.
         restored = restore_probabilities(probabilities, rgb.shape[:2])
-        mask = binary_mask(restored, self.config.threshold)
         finished = perf_counter()
-        return mask.numpy(), restored.numpy(), {
+        return probabilities, restored, {
             "preprocessing_ms": (preprocessed - start) * 1000,
             "inference_ms": (inferred - preprocessed) * 1000,
             "restoration_ms": (finished - inferred) * 1000,
         }
+
+    def predict(self, rgb):
+        _, restored, timing = self.predict_probabilities(rgb)
+        started = perf_counter()
+        mask = binary_mask(restored, self.config.threshold)
+        timing["restoration_ms"] += (perf_counter() - started) * 1000
+        return mask.numpy(), restored.numpy(), timing

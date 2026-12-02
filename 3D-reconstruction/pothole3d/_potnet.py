@@ -10,7 +10,7 @@ if str(POTNET_ROOT) not in sys.path:
 
 from data.potmix import rgb_tensor
 from inference.frames import OPTICAL, VEHICLE, WORLD, Frame, load_frame, metric_depth, rigid_pose
-from inference.reconstruction import Intrinsics, bounds, components, transform_points, valid_depth_pixels, world_points
+from inference.reconstruction import Intrinsics, bounds, components, depth_band, transform_points, valid_depth_pixels, world_points
 from inference.segmentation import (
     InferenceConfig, binary_mask, infer_probabilities, load_checkpoint_model, restore_probabilities,
 )

@@ -62,6 +62,7 @@ def dilate_square(mask, radius):
 
 
 def ring_pixels(rows, cols, excluded, valid, road_mask, policy):
+    # Work around the component's bounding box instead of expanding a full-frame mask.
     radius = policy.road_ring_px
     y0 = max(0, int(rows.min()) - radius)
     x0 = max(0, int(cols.min()) - radius)
@@ -97,6 +98,7 @@ def fit_plane(points, policy):
     supported = residual <= policy.plane_tolerance_m
     supports = supported.sum(axis=0)
     cost = (residual * supported).sum(axis=0)
+    # Prefer the plane supported by the most samples, breaking ties by summed residual.
     best = np.lexsort((cost, -supports))[0]
     inliers = np.abs(points @ normals[best] + offsets[best]) <= policy.plane_tolerance_m
     for _ in range(2):
@@ -142,6 +144,7 @@ def opening_geometry(rows, cols, intrinsics, plane, forward):
     valid = np.all(denom < -1e-6, axis=1)
     if not valid.all():
         return None, np.empty((0, 3), dtype=np.float64)
+    # Each projected pixel covers a quadrilateral on the road. Sum its two triangle areas.
     corners = rays * (-plane.offset / denom)[..., None]
     a, b, c, d = np.moveaxis(corners, 1, 0)
     area = 0.5 * (np.linalg.norm(np.cross(b - a, c - a), axis=1) +

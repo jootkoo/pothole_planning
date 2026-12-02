@@ -104,6 +104,8 @@ class _PotNetBlock(nn.Module):
         x = self.activation(self.conv(x))
         if self.norm is not None:
             x = self.norm(x)
+        # The decoder uses the block's feature map at its pre-pool resolution.
+        # Pooling and dropout affect only the features passed to the next block.
         skip = x
         if self.pool is not None:
             x = self.pool(x)

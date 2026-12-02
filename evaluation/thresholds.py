@@ -87,6 +87,7 @@ def pixel_counts(probabilities, targets, thresholds):
 
 
 def count_frames(cache, thresholds, *, native_pairs=None):
+    # Native scoring uses each original label and restores the matching cached probabilities.
     if native_pairs is not None and tuple(pair.sample_id for pair in native_pairs) != cache.ids:
         raise ValueError("Native frames must match the prediction cache.")
     counts = np.empty((len(cache.ids), len(thresholds), len(COUNT_KEYS)), dtype=np.int64)

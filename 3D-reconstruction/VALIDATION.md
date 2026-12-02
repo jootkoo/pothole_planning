@@ -1,8 +1,11 @@
-# Phase 2 validation and runtime
+# Synthetic geometry and saved-frame validation
+
+This report records the original synthetic and saved-frame measurements.
+The later real-stereo evaluation is documented in the [Fan benchmark](FAN_2019.md).
 
 The published PotNet-256 checkpoint and 0.73 cutoff ran from the Phase 2 folder. Tests checked exact PotNet preprocessing, native 720 × 1280 mask alignment, frozen weights, camera geometry, and the severity output. The checkpoint digest is recorded in the [example result](evidence/hybrid_potnet_result.json).
 
-## Test execution
+## Original test execution
 
 | Suite | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
@@ -66,32 +69,14 @@ Measured on an **AMD Ryzen 7 5800X 8-Core Processor** with two Torch threads and
 
 Measured throughput was **2.78 FPS on CPU** and **29.56 FPS on CUDA**. The 60 FPS target remains open. [CPU benchmark](evidence/benchmark_cpu.json) · [CUDA benchmark](evidence/benchmark_cuda.json)
 
-## Commands executed
-
-From the Phase 2 directory.
-
-~~~powershell
-& ..\.venv\Scripts\python.exe -m pytest -q -ra tests
-& ..\.venv\Scripts\python.exe -m pothole3d validate-geometry --output outputs/validation/synthetic_geometry.json
-& ..\.venv\Scripts\python.exe -m pothole3d make-demo --photo --output outputs/demo_input
-& ..\.venv\Scripts\python.exe -m pothole3d run --input outputs/demo_input/photo_with_synthetic_depth.npz --mask both --device cpu --output outputs/demo
-& ..\.venv\Scripts\python.exe -m pothole3d make-demo --output outputs/synthetic_frames
-& ..\.venv\Scripts\python.exe -m pothole3d run --input outputs/synthetic_frames --mask ground-truth --no-figures --output outputs/batch_check
-& ..\.venv\Scripts\python.exe -m pothole3d benchmark --input outputs/demo_input/photo_with_synthetic_depth.npz --device cpu --warmup 3 --repeats 25 --output outputs/validation/benchmark_cpu.json
-& ..\.venv\Scripts\python.exe -m pothole3d benchmark --input outputs/demo_input/photo_with_synthetic_depth.npz --device cuda --warmup 3 --repeats 25 --output outputs/validation/benchmark_cuda.json
-~~~
-
-From the parent PotNet directory.
-
-~~~powershell
-.\.venv\Scripts\python.exe -m pytest -q tests
-~~~
+Use the [command runbook](../RUNBOOK.md) to repeat the synthetic validation,
+saved-frame and timing checks.
 
 ## Field verification
 
 The local Pothole Mix archive contains all 600 ZED-captured Pothole-600 RGB stills and their segmentation masks, with 240 training, 180 validation, and 180 test pairs. The archive carries RGB and labels. The original Pothole-600 paper describes a separate transformed-disparity release. The separately released Pothole Mix RGB-D clips were captured with a Luxonis OAK-D. [Pothole Mix paper](https://arxiv.org/html/2205.13326) · [Pothole-600 paper, §6.1](https://www.ruirangerfan.com/pdf/eccvw2020_fan.pdf#page=8)
 
-The saved-frame demonstration paired one of those ZED RGB stills with simulated metric depth. Live ZED acquisition and real SVO playback remain untested. A rectified left frame with its aligned metric depth and matching calibration would support a real-data integration test. Independently measured pothole geometry is also needed to quantify physical measurement accuracy.
+The saved-frame demonstration paired one of those ZED RGB stills with simulated metric depth. The [Fan 2019 benchmark](FAN_2019.md) exercises real stereo-derived geometry from a separate release. Live ZED acquisition and real SVO playback remain untested. Independently measured pothole geometry is needed to quantify physical measurement accuracy.
 
 The opening estimates require a supported local road surface and are sensitive to occlusion, incomplete masks and depth errors. The observed precision of the ray-cast tests describes the simulator and cannot establish ZED field error. [Input and calibration contract](README.md#calibrated-frame-format)
 

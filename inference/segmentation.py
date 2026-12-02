@@ -44,6 +44,7 @@ class InferenceConfig:
         return cls(config["threshold"], size, config["checkpoint_sha256"])
 
     def verify(self, checkpoint, run_config):
+        # A calibrated cutoff applies to the exact weights and input size used during evaluation.
         if self.checkpoint_sha256 != checkpoint_sha256(checkpoint):
             raise ValueError("The inference config was calibrated for a different checkpoint.")
         if self.input_size != (run_config["height"], run_config["width"]):
@@ -52,6 +53,7 @@ class InferenceConfig:
 
 def load_checkpoint_model(checkpoint, device):
     payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    # Rebuild the saved architecture before loading its tensors and enabling inference mode.
     model = PotNetSegmentation(**payload["model_config"])
     model.load_state_dict(payload["model_state"], strict=True)
     metadata = {key: payload[key] for key in ("model_config", "run_config", "position")}
