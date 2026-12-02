@@ -1,8 +1,8 @@
 {
   "seed": 42,
-  "environments": 10,
+  "environments": 1000,
   "vehicle_variants": 4,
-  "experiments": 40,
+  "experiments": 4000,
   "boundary_simplification_tolerance_m": 0.02,
   "config": {
     "road_length_range": [
