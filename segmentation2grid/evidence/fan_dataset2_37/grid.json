@@ -1,0 +1,31 @@
+{
+  "coordinate_frame": "local_world",
+  "units": "meters",
+  "resolution": 0.1,
+  "map_origin": [
+    0.0,
+    0.0
+  ],
+  "grid_origin": [
+    -0.1,
+    -7.1000000000000005
+  ],
+  "shape_rows_cols": [
+    131,
+    593
+  ],
+  "row_axis": "+y",
+  "column_axis": "+x",
+  "cell_codes": {
+    "unknown": -1,
+    "free": 0,
+    "blocked": 100
+  },
+  "cell_counts": {
+    "unknown": 69914,
+    "free": 21,
+    "blocked": 7748,
+    "pothole": 4,
+    "traffic": 0
+  }
+}
