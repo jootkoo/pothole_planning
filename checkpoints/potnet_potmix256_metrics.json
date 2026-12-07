@@ -1,0 +1,140 @@
+{
+  "checkpoint": "potnet_potmix256.pt",
+  "sha256": "98ec7cd3f760221c1602190d7115492339efcdf1ec20016a640c7618edb1b2ce",
+  "training_epoch": 19,
+  "threshold": 0.5,
+  "calibration_training_images": 3340,
+  "validation": {
+    "images": 496,
+    "input_size": [
+      256,
+      256
+    ],
+    "negative_images": 208,
+    "negative_fpr": 0.0023009226872370793,
+    "before_calibration": {
+      "iou": 0.41232044367425735,
+      "dice": 0.5838907813322801,
+      "precision": 0.6286278061862884,
+      "recall": 0.5450982350151035,
+      "tp": 283855,
+      "fp": 167692,
+      "fn": 236886,
+      "tn": 31817423
+    },
+    "overall": {
+      "iou": 0.44551138835647847,
+      "dice": 0.6164066114525978,
+      "precision": 0.6550645769217469,
+      "recall": 0.5820571070839439,
+      "tp": 303101,
+      "fp": 159603,
+      "fn": 217640,
+      "tn": 31825512
+    },
+    "by_source": {
+      "cnr-road-dataset": {
+        "images": 2,
+        "iou": 0.7573680118736307,
+        "dice": 0.8619344460084456,
+        "precision": 0.9711799891245242,
+        "recall": 0.7747812884100933,
+        "tp": 10716,
+        "fp": 318,
+        "fn": 3115,
+        "tn": 116923
+      },
+      "crack500": {
+        "images": 50,
+        "iou": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": null,
+        "tp": 0,
+        "fp": 12106,
+        "fn": 0,
+        "tn": 3264694
+      },
+      "cracks-and-potholes-in-road": {
+        "images": 200,
+        "iou": 0.11705414421349757,
+        "dice": 0.209576491560154,
+        "precision": 0.4653649180796148,
+        "recall": 0.13524106565785338,
+        "tp": 22808,
+        "fp": 26203,
+        "fn": 145839,
+        "tn": 12912350
+      },
+      "edmcrack600": {
+        "images": 60,
+        "iou": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": null,
+        "tp": 0,
+        "fp": 6110,
+        "fn": 0,
+        "tn": 3926050
+      },
+      "gaps384": {
+        "images": 4,
+        "iou": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": null,
+        "tp": 0,
+        "fp": 706,
+        "fn": 0,
+        "tn": 261438
+      },
+      "pothole600": {
+        "images": 180,
+        "iou": 0.595851669786903,
+        "dice": 0.7467506925207756,
+        "precision": 0.7025045799597119,
+        "recall": 0.796944980680713,
+        "tp": 269577,
+        "fp": 114160,
+        "fn": 68686,
+        "tn": 11344057
+      }
+    }
+  },
+  "pothole600_input_comparison": {
+    "images": 180,
+    "scoring_size": [
+      256,
+      256
+    ],
+    "training_size": {
+      "input_size": [
+        256,
+        256
+      ],
+      "iou": 0.595851669786903,
+      "dice": 0.7467506925207756,
+      "precision": 0.7025045799597119,
+      "recall": 0.796944980680713,
+      "tp": 269577,
+      "fp": 114160,
+      "fn": 68686,
+      "tn": 11344057
+    },
+    "native_size": {
+      "input_size": [
+        400,
+        400
+      ],
+      "iou": 0.48877529641952905,
+      "dice": 0.6566139263527849,
+      "precision": 0.5503050486958468,
+      "recall": 0.8138312496489418,
+      "tp": 275289,
+      "fp": 224959,
+      "fn": 62974,
+      "tn": 11233258
+    }
+  },
+  "test_split_used": false
+}

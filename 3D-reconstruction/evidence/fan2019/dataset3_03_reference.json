@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "frame_id": "dataset3/03",
+  "timestamp_ns": null,
+  "image_size_hw": [
+    1028,
+    1710
+  ],
+  "alignment": "rectified_left",
+  "units": {
+    "length": "m",
+    "area": "m\u00b2"
+  },
+  "intrinsics": {
+    "fx": 1389.1618424037574,
+    "fy": 1389.1618424037574,
+    "cx": 717.6009333687235,
+    "cy": 565.8169651073205
+  },
+  "transforms": {
+    "vehicle_from_camera": null,
+    "world_from_vehicle": null,
+    "world_from_camera": null
+  },
+  "segmentation": {
+    "source": "provided_ground_truth",
+    "threshold": null,
+    "checkpoint_sha256": null
+  },
+  "road_filter": "unavailable",
+  "road_rejected_components": 0,
+  "valid_frame_depth_fraction": 0.9828873415705282,
+  "potholes": [
+    {
+      "pothole_id": 1,
+      "mask_pixels": 21270,
+      "valid_depth_points": 13154,
+      "valid_depth_fraction": 0.6184297132110954,
+      "touches_image_boundary": false,
+      "road_overlap_fraction": null,
+      "coordinate_frame": "camera_optical",
+      "centroid_xyz_m": [
+        -0.0076468089797933686,
+        0.11701764172812228,
+        0.5431341142146552
+      ],
+      "centroids_xyz_m": {
+        "camera_optical": [
+          -0.0076468089797933686,
+          0.11701764172812228,
+          0.5431341142146552
+        ]
+      },
+      "distance_m": 0.5556494112180114,
+      "optical_range_z_m": 0.5431341142146552,
+      "distance_from_vehicle_m": null,
+      "bounding_box": {
+        "min_xyz_m": [
+          -0.0376080721616745,
+          0.08944021165370941,
+          0.5011692047119141
+        ],
+        "max_xyz_m": [
+          0.030645839869976044,
+          0.14548295736312866,
+          0.5855542421340942
+        ],
+        "extent_xyz_m": [
+          0.06825391203165054,
+          0.05604274570941925,
+          0.08438503742218018
+        ]
+      },
+      "bounding_boxes": {
+        "camera_optical": {
+          "min_xyz_m": [
+            -0.0376080721616745,
+            0.08944021165370941,
+            0.5011692047119141
+          ],
+          "max_xyz_m": [
+            0.030645839869976044,
+            0.14548295736312866,
+            0.5855542421340942
+          ],
+          "extent_xyz_m": [
+            0.06825391203165054,
+            0.05604274570941925,
+            0.08438503742218018
+          ]
+        }
+      },
+      "chaaban_vertical_span_m": null,
+      "chaaban_depth_band": null,
+      "depth_m": 0.023802203291819733,
+      "maximum_depth_m": 0.04656144343936913,
+      "mean_depth_m": 0.012091406193141174,
+      "median_depth_m": 0.012729070385439412,
+      "width_m": 0.07044900799400872,
+      "length_m": 0.07735657218316769,
+      "area_m2": 0.0035073753332616085,
+      "measurement_method": "road_plane_perpendicular_p95",
+      "surface_state": "depression",
+      "measurement_reliable": true,
+      "measurement_reason": "Usable pothole depth and a supported local road plane.",
+      "uncertainty": {
+        "road_sample_count": 14714,
+        "plane_rmse_m": 0.0015539449630675543,
+        "plane_inlier_fraction": 0.9995242626070409,
+        "depression_noise_floor_m": 0.004661834889202663,
+        "raised_95th_m": 0.0002756831582963884
+      },
+      "road_plane_camera": {
+        "normal": [
+          0.06320717270374883,
+          -0.6787198795454413,
+          -0.7316721796191386
+        ],
+        "offset_m": 0.4652535519991358
+      },
+      "length_axis_camera": [
+        0.06784490134936856,
+        -0.7285199021231443,
+        0.6816566742659964
+      ],
+      "width_axis_camera": [
+        -0.9956916805315257,
+        -0.09272581798133182,
+        0.0
+      ],
+      "depth_severity": "MODERATE",
+      "size_severity": "LOW",
+      "severity": "MODERATE",
+      "size_ratio": 0.1761225199850218,
+      "severity_reason": "95th-percentile depression 2.38 cm gives MODERATE depth. Opening size ratio 0.18 gives LOW size. The higher category is MODERATE."
+    }
+  ],
+  "timings_ms": {
+    "acquisition_ms": 391.70799999919836,
+    "preprocessing_ms": 0.0,
+    "inference_ms": 0.0,
+    "restoration_ms": 0.0,
+    "reconstruction_ms": 60.23329999879934,
+    "severity_ms": 0.03890000152750872,
+    "total_ms": 451.9801999995252
+  },
+  "fan": {
+    "dataset": "fan2019",
+    "subset": "dataset3",
+    "frame_id": "dataset3/03",
+    "image_size_hw": [
+      1028,
+      1710
+    ],
+    "xyz_field": "xyzPoints",
+    "disparity_field": "disp",
+    "coordinate_frame": "camera_optical",
+    "axes": "x-right, y-down, z-forward",
+    "xyz_input_unit": "mm",
+    "xyz_output_unit": "m",
+    "calibration_source": "rectified intrinsics recovered from the published pixel-to-XYZ projection",
+    "recovered_baseline_mm": 119.49310301530026,
+    "max_reprojection_error_px": 1.0231815394945443e-12,
+    "valid_xyz_fraction": 0.9828873415705282
+  }
+}

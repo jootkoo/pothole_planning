@@ -1,0 +1,22 @@
+{
+  "matches": [
+    {
+      "predicted_id": 1,
+      "ground_truth_id": 1,
+      "mask_iou": 0.637251356238698,
+      "predicted_severity": "HIGH",
+      "ground_truth_severity": "HIGH",
+      "predicted_minus_ground_truth": {
+        "width_m": -0.026183584745772648,
+        "length_m": 2.2137923822274086e-05,
+        "depth_m": -1.5203748625694513e-05,
+        "area_m2": -0.011368586852720255
+      }
+    }
+  ],
+  "unmatched_predicted_ids": [
+    2,
+    3
+  ],
+  "unmatched_ground_truth_ids": []
+}

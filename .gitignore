@@ -1,3 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+potmix-dataset/
+/fan2019_data/
+reports/
+runs/
+/3D-reconstruction/outputs/
 # Python virtual environment
 .venv/
 venv/

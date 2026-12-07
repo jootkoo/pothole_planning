@@ -1,0 +1,679 @@
+{
+  "cases_passed": 12,
+  "results": [
+    {
+      "case": "flat_road_00cm",
+      "scene": {},
+      "measurement_reliable": true,
+      "surface_state": "flat",
+      "depth_severity": "UNKNOWN",
+      "severity": "UNKNOWN",
+      "size_severity": "UNKNOWN",
+      "size_ratio": null,
+      "severity_reason": "No depression exceeds the local depth noise floor.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.0,
+          "estimate": 4.604996606261125e-08,
+          "absolute_error": 4.604996606261125e-08,
+          "relative_error": null
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.0,
+          "estimate": 4.812528509035019e-08,
+          "absolute_error": 4.812528509035019e-08,
+          "relative_error": null
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.0,
+          "estimate": 1.0403870043251828e-07,
+          "absolute_error": 1.0403870043251828e-07,
+          "relative_error": null
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "flat_road_01cm",
+      "scene": {},
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "LOW",
+      "size_severity": "LOW",
+      "severity": "LOW",
+      "size_ratio": 0.6665081561569716,
+      "severity_reason": "95th-percentile depression 1.00 cm gives LOW depth. Opening size ratio 0.67 gives LOW size. The higher category is LOW.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.01,
+          "estimate": 0.010000048826928731,
+          "absolute_error": 4.882692873110772e-08,
+          "relative_error": 4.882692873110772e-06
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.01,
+          "estimate": 0.010000050740844424,
+          "absolute_error": 5.074084442370508e-08,
+          "relative_error": 5.074084442370508e-06
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.01,
+          "estimate": 0.009552830753646546,
+          "absolute_error": 0.000447169246353454,
+          "relative_error": 0.0447169246353454
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "flat_road_03cm",
+      "scene": {},
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "MODERATE",
+      "size_severity": "LOW",
+      "severity": "MODERATE",
+      "size_ratio": 0.6665081561569716,
+      "severity_reason": "95th-percentile depression 3.00 cm gives MODERATE depth. Opening size ratio 0.67 gives LOW size. The higher category is MODERATE.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.03,
+          "estimate": 0.03000004657005695,
+          "absolute_error": 4.657005694963523e-08,
+          "relative_error": 1.5523352316545078e-06
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.03,
+          "estimate": 0.030000054647169927,
+          "absolute_error": 5.464716992809038e-08,
+          "relative_error": 1.821572330936346e-06
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.03,
+          "estimate": 0.029552834833329156,
+          "absolute_error": 0.00044716516667084316,
+          "relative_error": 0.014905505555694773
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "flat_road_05cm",
+      "scene": {},
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "MODERATE",
+      "size_severity": "LOW",
+      "severity": "MODERATE",
+      "size_ratio": 0.6665081561569716,
+      "severity_reason": "95th-percentile depression 5.00 cm gives MODERATE depth. Opening size ratio 0.67 gives LOW size. The higher category is MODERATE.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.05,
+          "estimate": 0.05000004616883835,
+          "absolute_error": 4.616883834962504e-08,
+          "relative_error": 9.233767669925008e-07
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.05,
+          "estimate": 0.05000004699103844,
+          "absolute_error": 4.699103843541774e-08,
+          "relative_error": 9.398207687083548e-07
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.05,
+          "estimate": 0.04955282662112159,
+          "absolute_error": 0.0004471733788784099,
+          "relative_error": 0.008943467577568198
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "flat_road_08cm",
+      "scene": {},
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "HIGH",
+      "size_severity": "LOW",
+      "severity": "HIGH",
+      "size_ratio": 0.6665081561569716,
+      "severity_reason": "95th-percentile depression 8.00 cm gives HIGH depth. Opening size ratio 0.67 gives LOW size. The higher category is HIGH.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.08000004352309564,
+          "absolute_error": 4.3523095641373466e-08,
+          "relative_error": 5.440386955171683e-07
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.08000005126513887,
+          "absolute_error": 5.126513887010464e-08,
+          "relative_error": 6.40814235876308e-07
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.07955283136485702,
+          "absolute_error": 0.00044716863514297767,
+          "relative_error": 0.005589607939287221
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "flat_road_15cm",
+      "scene": {},
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "HIGH",
+      "size_severity": "LOW",
+      "severity": "HIGH",
+      "size_ratio": 0.6665081561569716,
+      "severity_reason": "95th-percentile depression 15.00 cm gives HIGH depth. Opening size ratio 0.67 gives LOW size. The higher category is HIGH.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.15,
+          "estimate": 0.15000001352466308,
+          "absolute_error": 1.3524663083908095e-08,
+          "relative_error": 9.016442055938731e-08
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.15,
+          "estimate": 0.1500000306751399,
+          "absolute_error": 3.06751399004046e-08,
+          "relative_error": 2.0450093266936403e-07
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.15,
+          "estimate": 0.14955281038843604,
+          "absolute_error": 0.00044718961156395287,
+          "relative_error": 0.0029812640770930194
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "same_cavity_farther",
+      "scene": {
+        "pitch_deg": 24
+      },
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "HIGH",
+      "size_severity": "LOW",
+      "severity": "HIGH",
+      "size_ratio": 0.6758148365855862,
+      "severity_reason": "95th-percentile depression 8.00 cm gives HIGH depth. Opening size ratio 0.68 gives LOW size. The higher category is HIGH.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.07999999741947372,
+          "absolute_error": 2.580526278772588e-09,
+          "relative_error": 3.225657848465735e-08
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.07999999741947372,
+          "absolute_error": 2.580526278772588e-09,
+          "relative_error": 3.225657848465735e-08
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.07497558747837996,
+          "absolute_error": 0.005024412521620045,
+          "relative_error": 0.06280515652025055
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.2703259346342345,
+          "absolute_error": 0.01032593463423448,
+          "relative_error": 0.03971513320859415
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.34108129536124476,
+          "absolute_error": 0.018918704638755224,
+          "relative_error": 0.05255195732987562
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.08853408766241166,
+          "absolute_error": 0.005065912337588338,
+          "relative_error": 0.054122995059704464
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "inclined_flat",
+      "scene": {
+        "grade_deg": 15
+      },
+      "measurement_reliable": true,
+      "surface_state": "flat",
+      "depth_severity": "UNKNOWN",
+      "severity": "UNKNOWN",
+      "size_severity": "UNKNOWN",
+      "size_ratio": null,
+      "severity_reason": "No depression exceeds the local depth noise floor.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0,
+          "estimate": 4.604996606261125e-08,
+          "absolute_error": 4.604996606261125e-08,
+          "relative_error": null
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0,
+          "estimate": 4.812528509035019e-08,
+          "absolute_error": 4.812528509035019e-08,
+          "relative_error": null
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0,
+          "estimate": 0.09032933442962632,
+          "absolute_error": 0.09032933442962632,
+          "relative_error": null
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "inclined_cavity",
+      "scene": {
+        "grade_deg": 15
+      },
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "HIGH",
+      "size_severity": "LOW",
+      "severity": "HIGH",
+      "size_ratio": 0.6665081561569716,
+      "severity_reason": "95th-percentile depression 8.00 cm gives HIGH depth. Opening size ratio 0.67 gives LOW size. The higher category is HIGH.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.08000004352309564,
+          "absolute_error": 4.3523095641373466e-08,
+          "relative_error": 5.440386955171683e-07
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.08000005126513887,
+          "absolute_error": 5.126513887010464e-08,
+          "relative_error": 6.40814235876308e-07
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.1320381581913338,
+          "absolute_error": 0.0520381581913338,
+          "relative_error": 0.6504769773916724
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.26660326246278865,
+          "absolute_error": 0.006603262462788639,
+          "relative_error": 0.025397163318417845
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.36076433375576844,
+          "absolute_error": 0.0007643337557684537,
+          "relative_error": 0.002123149321579038
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371560054927838,
+          "absolute_error": 0.00011560054927838015,
+          "relative_error": 0.0012350486034014973
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "inclined_noisy",
+      "scene": {
+        "grade_deg": 12,
+        "noise_m": 0.001
+      },
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "HIGH",
+      "size_severity": "LOW",
+      "severity": "HIGH",
+      "size_ratio": 0.6665065166411868,
+      "severity_reason": "95th-percentile depression 8.07 cm gives HIGH depth. Opening size ratio 0.67 gives LOW size. The higher category is HIGH.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.08070122050369201,
+          "absolute_error": 0.0007012205036920072,
+          "relative_error": 0.00876525629615009
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.08166253724157424,
+          "absolute_error": 0.0016625372415742384,
+          "relative_error": 0.02078171551967798
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.08,
+          "estimate": 0.12261945602652302,
+          "absolute_error": 0.04261945602652302,
+          "relative_error": 0.5327432003315378
+        },
+        "width_m": {
+          "ground_truth": 0.26,
+          "estimate": 0.2666026066564747,
+          "absolute_error": 0.006602606656474719,
+          "relative_error": 0.025394640986441227
+        },
+        "length_m": {
+          "ground_truth": 0.36,
+          "estimate": 0.3607686065018687,
+          "absolute_error": 0.0007686065018687183,
+          "relative_error": 0.00213501806074644
+        },
+        "area_m2": {
+          "ground_truth": 0.0936,
+          "estimate": 0.09371570149952194,
+          "absolute_error": 0.00011570149952193354,
+          "relative_error": 0.001236127131644589
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.004,
+        "maximum_depth_m": 0.004,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "wider_longer",
+      "scene": {
+        "pitch_deg": 31
+      },
+      "measurement_reliable": true,
+      "surface_state": "depression",
+      "depth_severity": "MODERATE",
+      "size_severity": "MODERATE",
+      "severity": "MODERATE",
+      "size_ratio": 1.091718252622065,
+      "severity_reason": "95th-percentile depression 3.00 cm gives MODERATE depth. Opening size ratio 1.09 gives MODERATE size. The higher category is MODERATE.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0.03,
+          "estimate": 0.030000034020744915,
+          "absolute_error": 3.4020744915652656e-08,
+          "relative_error": 1.1340248305217553e-06
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0.03,
+          "estimate": 0.030000052826325563,
+          "absolute_error": 5.282632556391498e-08,
+          "relative_error": 1.760877518797166e-06
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0.03,
+          "estimate": 0.02964591186337251,
+          "absolute_error": 0.0003540881366274895,
+          "relative_error": 0.011802937887582984
+        },
+        "width_m": {
+          "ground_truth": 0.4,
+          "estimate": 0.40825789654567674,
+          "absolute_error": 0.008257896545676713,
+          "relative_error": 0.020644741364191782
+        },
+        "length_m": {
+          "ground_truth": 0.54,
+          "estimate": 0.5453709210170752,
+          "absolute_error": 0.005370921017075148,
+          "relative_error": 0.009946150031620643
+        },
+        "area_m2": {
+          "ground_truth": 0.21600000000000003,
+          "estimate": 0.218343650524413,
+          "absolute_error": 0.002343650524412988,
+          "relative_error": 0.010850233909319388
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002,
+        "width_m": 0.025,
+        "length_m": 0.025,
+        "area_m2": 0.012
+      },
+      "passed": true
+    },
+    {
+      "case": "raised_object",
+      "scene": {},
+      "measurement_reliable": true,
+      "surface_state": "raised",
+      "depth_severity": "UNKNOWN",
+      "severity": "UNKNOWN",
+      "size_severity": "UNKNOWN",
+      "size_ratio": null,
+      "severity_reason": "The component lies above the local road plane.",
+      "comparison": {
+        "depth_m": {
+          "ground_truth": 0,
+          "estimate": 0.0,
+          "absolute_error": 0.0,
+          "relative_error": null
+        },
+        "maximum_depth_m": {
+          "ground_truth": 0,
+          "estimate": 0.0,
+          "absolute_error": 0.0,
+          "relative_error": null
+        },
+        "chaaban_vertical_span_m": {
+          "ground_truth": 0,
+          "estimate": 0.0784804158359147,
+          "absolute_error": 0.0784804158359147,
+          "relative_error": null
+        }
+      },
+      "tolerances": {
+        "depth_m": 0.0002,
+        "maximum_depth_m": 0.0002
+      },
+      "passed": true
+    }
+  ]
+}
