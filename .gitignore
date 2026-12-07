@@ -7,3 +7,29 @@ potmix-dataset/
 reports/
 runs/
 /3D-reconstruction/outputs/
+# Python virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Python testing
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# IDE settings
+.vscode/
+.idea/
+
+# Ignore results
+Benchmark/resulst_smoke
+Benchmark/results/
+
+# Scenario generated files
+scenarios/
+scenarios_old/
+generated/
