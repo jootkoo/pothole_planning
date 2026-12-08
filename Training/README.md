@@ -1,39 +1,33 @@
-# Compact-car planner selector
+# Segmentation training
 
-This pipeline trains a neural network to predict the benchmark winner for a compact-car road scenario. The default dataset is `Benchmark/results_compact/training_dataset.csv`.
+The trainer learns a binary pothole mask from RGB and paired labels. Read the [data contract](../README.md#data) and use the [command templates](../RUNBOOK.md#training) to select a run.
 
-## Run training
+## Workflow
 
-From the repository root, use a Python environment with NumPy and Matplotlib installed. Both are listed in the repository's `requirements.txt`.
+1. Load the official training and validation splits. Sample training examples, keeping validation fixed for checkpoint selection.
+2. Resize RGB and masks together, using bilinear interpolation for RGB and nearest neighbor for the binary mask.
+3. Run the model and compute binary cross-entropy plus Dice. Positive-image Dice calculates Dice separately per positive image, giving each positive image a contribution. Background-only examples still contribute to binary cross-entropy.
+4. Select `best.pt` by validation IoU. A source-focused run can also save `best_source.pt` by the focused source's IoU. Run any BatchNorm calibration as a separate step on training images. Freeze the threshold using validation and reserve the test split for final scoring.
 
-```bash
-python3 Training/train.py
-```
+## Published recipe
 
-Use `--dataset` to supply another compatible compact-car CSV and `--output` to save a separate run. Run `python3 Training/train.py --help` for the seed, epoch limit, batch size, learning rate, and early-stopping options.
+The published residual run used 256 × 256 inputs, channels 128/96/64/48/32/16, dropout 0.20/0.30, Adam at 0.001, batch size 4, seed 0, 20 epochs and positive-image Dice at weight 1. Its sampler made 3,340 draws per epoch, retaining 710 unique positive examples and adding 453 positives from Cracks and Potholes in Road Images. The 2,177 negative draws included the 160 IDs in the published hard-negative list.
 
-## Inputs and model
+The published weights were selected at epoch 19. BatchNorm calibration replayed the original 3,340 training examples once in seeded shuffled order, with dropout disabled. The calibrated checkpoint and threshold config are the inference baseline. [Published metrics](../checkpoints/potnet_potmix256_metrics.json)
 
-The seven numeric inputs are `road_area_m2`, `road_extent_x_m`, `road_extent_y_m`, `pothole_count`, `pothole_area_ratio`, `traffic_count`, and `start_goal_distance_m`. The pipeline standardizes them and one-hot encodes `road_type` and `traffic_density`. In the current dataset, the five road types and four traffic levels bring the input width to 16.
+## Diagnostics and experiments
 
-```text
-Input(16) → Dense(64) → ReLU → Dense(32) → ReLU → Dense(2)
-```
+Use overfit mode to learn a tiny fixed set before a long run. A passing run meets its global and per-positive IoU target, keeps false-positive pixels within 0.1% on each negative, and reduces evaluation loss. This checks wiring and capacity on the selected examples.
 
-The model uses softmax probabilities and cross-entropy loss. Its output classes are `AStar` and `RRT`, taken from the `best_algorithm` target. The current compact export has no A*-guided DWA winners.
+The CLI exposes source boosting, hard-negative repetition and both Dice reductions. Use `--help` to inspect the supported flags. Compare one change at a time with matched data splits and settings. Check native-mask IoU, small-pothole recall and false positives together.
 
-## Splits and evaluation
+## Outputs
 
-The pipeline groups rows by `scenario_id` and aims for a 70% training, 15% validation, and 15% test split while preserving the distribution of winner labels. It fits preprocessing on the training split, selects the epoch with the lowest validation loss, and evaluates the selected model on the test split.
+| File | Use |
+| --- | --- |
+| `config.json`, `history.csv`, `summary.json` | Review settings, loss, validation scores and selection |
+| `best.pt`, optional `best_source.pt` | Evaluate selected weights |
+| `last.pt` | Inspect latest weights and optimizer state |
+| `before.png`, `after.png` | Inspect input, label and predicted masks |
 
-The default run split 810 scenarios into 566 training, 122 validation, and 122 test examples. The MLP reached **62.3% test accuracy** and **0.595 macro-F1**. The majority-class baseline, which always picked A*, reached **58.2% accuracy** and **0.368 macro-F1** on the same test split.
-
-## Saved outputs
-
-By default, the run saves its outputs in `Benchmark/results/compact_model/`.
-
-- `model.npz` stores the trained weights and biases, feature scaling statistics, categorical encoding, and output class order.
-- `report.json` stores split membership, label counts, training and validation loss history, the selected epoch, test metrics, the confusion matrix, and baseline results.
-- `plots/learning_curves.png` shows training and validation loss by epoch and marks the checkpoint selected for testing.
-- `plots/confusion_matrix.png` shows how often the model predicts each planner for each benchmark winner on the test split.
-- `plots/test_performance.png` compares the model and majority-class baseline on test accuracy and macro-F1.
+The CLI starts a new run. Choose a fresh output folder for each run.
