@@ -13,8 +13,11 @@ NUMERIC = (
     'road_area_m2', 'road_extent_x_m', 'road_extent_y_m', 'pothole_count',
     'pothole_area_ratio', 'traffic_count', 'start_goal_distance_m',
 )
+CORRIDOR_FEATURE = 'direct_blocked_fraction'
 CATEGORICAL = ('road_type', 'traffic_density')
 CLASSES = ('AStar', 'RRT')
+NO_VALID_PATH = 'no_valid_path'
+LABEL_NAMES = {'AStar': 'A*', 'RRT': 'RRT', NO_VALID_PATH: 'No path found'}
 
 
 def split_rows(rows, rng):
@@ -38,24 +41,24 @@ def split_rows(rows, rng):
     return splits
 
 
-def numeric_inputs(rows):
-    values = np.array([[float(row[column]) for column in NUMERIC] for row in rows])
+def numeric_inputs(rows, numeric_features):
+    values = np.array([[float(row[column]) for column in numeric_features] for row in rows])
     if not np.isfinite(values).all():
         raise ValueError('Numeric features must be finite')
     return values
 
 
-def fit_preprocessing(rows):
-    values = numeric_inputs(rows)
+def fit_preprocessing(rows, numeric_features=NUMERIC):
+    values = numeric_inputs(rows, numeric_features)
     scale = values.std(axis=0)
     scale[scale == 0] = 1
     categories = {column: sorted({row[column] for row in rows}) for column in CATEGORICAL}
     return values.mean(axis=0), scale, categories
 
 
-def transform(rows, preprocessing):
+def transform(rows, preprocessing, numeric_features=NUMERIC):
     center, scale, categories = preprocessing
-    numeric = (numeric_inputs(rows) - center) / scale
+    numeric = (numeric_inputs(rows, numeric_features) - center) / scale
     indicators = [
         np.array([[row[column] == value for value in categories[column]] for row in rows])
         for column in CATEGORICAL
@@ -64,8 +67,8 @@ def transform(rows, preprocessing):
 
 
 class PlannerMLP:
-    def __init__(self, input_width, rng):
-        widths = (input_width, 64, 32, len(CLASSES))
+    def __init__(self, input_width, rng, class_count=len(CLASSES)):
+        widths = (input_width, 64, 32, class_count)
         self.weights = [
             rng.normal(0, np.sqrt(2 / fan_in), (fan_in, fan_out))
             for fan_in, fan_out in zip(widths, widths[1:])
@@ -94,14 +97,25 @@ class PlannerMLP:
             gradient = incoming
 
 
-def evaluate(encoded, predictions):
-    matrix = np.zeros((len(CLASSES), len(CLASSES)), dtype=int)
+def evaluate(encoded, predictions, classes):
+    matrix = np.zeros((len(classes), len(classes)), dtype=int)
     np.add.at(matrix, (encoded, predictions), 1)
     correct = matrix.diagonal()
-    denominator = matrix.sum(axis=0) + matrix.sum(axis=1)
-    f1 = np.divide(2 * correct, denominator, out=np.zeros(len(CLASSES)), where=denominator > 0)
-    return {'accuracy': float(correct.sum() / len(encoded)), 'macro_f1': float(f1.mean()),
-            'confusion_matrix': matrix.tolist()}
+    actual = matrix.sum(axis=1)
+    predicted = matrix.sum(axis=0)
+    precision = np.divide(correct, predicted, out=np.zeros(len(classes)), where=predicted > 0)
+    recall = np.divide(correct, actual, out=np.zeros(len(classes)), where=actual > 0)
+    denominator = actual + predicted
+    f1 = np.divide(2 * correct, denominator, out=np.zeros(len(classes)), where=denominator > 0)
+    result = {'accuracy': float(correct.sum() / len(encoded)), 'macro_f1': float(f1.mean()),
+              'confusion_matrix': matrix.tolist(),
+              'per_class': {label: {'precision': float(precision[i]), 'recall': float(recall[i]),
+                                    'f1': float(f1[i]), 'support': int(actual[i])}
+                            for i, label in enumerate(classes)}}
+    if NO_VALID_PATH in classes:
+        index = classes.index(NO_VALID_PATH)
+        result['false_no_path_predictions'] = int(predicted[index] - correct[index])
+    return result
 
 
 def write_plots(report, directory):
@@ -110,7 +124,7 @@ def write_plots(report, directory):
     import matplotlib.pyplot as plt
 
     directory.mkdir(parents=True, exist_ok=True)
-    classes = ['A*', 'RRT']
+    classes = [LABEL_NAMES[label] for label in report['classes']]
     history = report['history']
     epochs = [row['epoch'] for row in history]
 
@@ -123,7 +137,7 @@ def write_plots(report, directory):
     fig.savefig(directory / 'learning_curves.png', dpi=150)
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(5, 4), layout='constrained')
+    fig, ax = plt.subplots(figsize=(6, 5), layout='constrained')
     matrix = np.array(report['test']['confusion_matrix'])
     image = ax.imshow(matrix, cmap='Blues', vmin=0)
     for (actual, predicted), count in np.ndenumerate(matrix):
@@ -150,16 +164,22 @@ def write_plots(report, directory):
     plt.close(fig)
 
 
-def train(rows, args):
+def train(rows, args, classes=CLASSES):
     rng = np.random.default_rng(args.seed)
     training, validation, test = split_rows(rows, rng)
-    preprocessing = fit_preprocessing(training)
-    x_train, x_val, x_test = [transform(split, preprocessing) for split in (training, validation, test)]
+    numeric_features = NUMERIC
+    if CORRIDOR_FEATURE in rows[0]:
+        numeric_features = (*NUMERIC, CORRIDOR_FEATURE)
+    route_features = tuple(sorted(key for key in rows[0] if key.startswith('route_blocked_')))
+    numeric_features += route_features
+    preprocessing = fit_preprocessing(training, numeric_features)
+    x_train, x_val, x_test = [transform(split, preprocessing, numeric_features)
+                              for split in (training, validation, test)]
     y_train, y_val, y_test = [
-        np.array([CLASSES.index(row['best_algorithm']) for row in split])
+        np.array([classes.index(row['best_algorithm']) for row in split])
         for split in (training, validation, test)
     ]
-    model = PlannerMLP(x_train.shape[1], rng)
+    model = PlannerMLP(x_train.shape[1], rng, len(classes))
     history = []
     best_loss = float('inf')
     for epoch in range(1, args.epochs + 1):
@@ -184,18 +204,19 @@ def train(rows, args):
     _, test_log_probs = model.forward(x_test)
     center, scale, categories = preprocessing
     report = {
-        'classes': list(CLASSES), 'input_width': x_train.shape[1], 'best_epoch': best_epoch,
-        'seed': args.seed, 'history': history,
+        'classes': list(classes), 'input_width': x_train.shape[1], 'best_epoch': best_epoch,
+        'seed': args.seed, 'history': history, 'numeric_features': list(numeric_features),
         'splits': {name: {'rows': len(split), 'scenario_ids': sorted({row['scenario_id'] for row in split}),
-                          'label_counts': dict(zip(CLASSES, np.bincount(labels, minlength=len(CLASSES)).tolist()))}
+                          'label_counts': dict(zip(classes, np.bincount(labels, minlength=len(classes)).tolist()))}
                    for name, split, labels in zip(('train', 'validation', 'test'),
                                                   (training, validation, test), (y_train, y_val, y_test))},
-        'test': evaluate(y_test, test_log_probs.argmax(axis=1)),
-        'majority_baseline': evaluate(y_test, np.full(len(test), np.bincount(y_train).argmax())),
+        'validation': evaluate(y_val, model.forward(x_val)[1].argmax(axis=1), classes),
+        'test': evaluate(y_test, test_log_probs.argmax(axis=1), classes),
+        'majority_baseline': evaluate(y_test, np.full(len(test), np.bincount(y_train).argmax()), classes),
     }
     args.output.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
-        args.output / 'model.npz', numeric_features=NUMERIC, classes=CLASSES,
+        args.output / 'model.npz', numeric_features=numeric_features, classes=classes,
         categories_json=json.dumps(categories), center=center, scale=scale,
         **{f'weights_{i}': value for i, value in enumerate(model.weights)},
         **{f'biases_{i}': value for i, value in enumerate(model.biases)},
@@ -207,14 +228,23 @@ def train(rows, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--dataset', type=Path, default=ROOT / 'Benchmark/results_compact/training_dataset.csv')
-    parser.add_argument('--output', type=Path, default=ROOT / 'Benchmark/results/compact_model')
+    parser.add_argument('--dataset', type=Path)
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--include-no-valid-path', action='store_true', help='Train a third output for benchmark failures')
     parser.add_argument('--epochs', type=int, default=200)
     parser.add_argument('--patience', type=int, default=25)
     parser.add_argument('--batch-size', type=int, default=32)
     parser.add_argument('--learning-rate', type=float, default=.02)
     parser.add_argument('--seed', type=int, default=42)
     args = parser.parse_args()
+    classes = (*CLASSES, NO_VALID_PATH) if args.include_no_valid_path else CLASSES
+    results = ROOT / 'Benchmark/results'
+    args.dataset = args.dataset or (
+        results / 'compact_three_class/training_dataset.csv' if args.include_no_valid_path
+        else ROOT / 'Benchmark/results_compact/training_dataset.csv'
+    )
+    args.output = args.output or results / ('compact_three_class' if args.include_no_valid_path else 'compact_model')
+
     if (min(args.epochs, args.patience, args.batch_size) < 1 or args.seed < 0
             or not np.isfinite(args.learning_rate) or args.learning_rate <= 0):
         parser.error('Epochs, patience, batch size, and learning rate must be positive; seed must be nonnegative')
@@ -228,9 +258,9 @@ def main():
             rows = list(reader)
         if not rows or any(row['vehicle_id'] != 'compact' or not row['scenario_id'] for row in rows):
             raise ValueError('Expected compact experiments with scenario IDs')
-        if {row['best_algorithm'] for row in rows} != set(CLASSES):
-            raise ValueError('Expected both AStar and RRT labels in the compact dataset')
-        report = train(rows, args)
+        if {row['best_algorithm'] for row in rows} != set(classes):
+            raise ValueError(f'Expected these compact dataset labels: {", ".join(classes)}')
+        report = train(rows, args, classes)
     except (OSError, TypeError, ValueError, csv.Error) as exc:
         parser.error(str(exc))
     print(f"Best epoch: {report['best_epoch']} | Test accuracy: {report['test']['accuracy']:.1%} | "
