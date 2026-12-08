@@ -145,6 +145,7 @@ class Road:
     vehicle_width: float = CAR_WIDTH
     safety_margin: float = SAFETY_MARGIN
     metadata: dict = field(default_factory=dict)
+    observation_grid: object = field(default=None, repr=False, compare=False)
 
     @property
     def bounds(self):
@@ -255,8 +256,10 @@ class Road:
 
     def free(self,x,y):
         """Fast boolean collision test; avoids computing unnecessary distances."""
-        geometry=self._geometry()
         box=self._ego_box(x,y)
+        if self.observation_grid is not None and not self.observation_grid.footprint_free(box):
+            return False
+        geometry=self._geometry()
         bounds,is_rectangle,boundary_edges,holes,cars=geometry
         if is_rectangle:
             if box[0]<bounds[0] or box[1]<bounds[1] or box[2]>bounds[2] or box[3]>bounds[3]:
@@ -276,6 +279,13 @@ class Road:
             elif _rect_polygon_intersects(box,obj,poly_edges):
                 return False
         return True
+
+    def observed_segment_free(self, a, b):
+        if self.observation_grid is None:
+            return True
+        half_widths = (self.vehicle_length / 2 + self.safety_margin,
+                       self.vehicle_width / 2 + self.safety_margin)
+        return self.observation_grid.segment_free(a, b, half_widths)
 
     def traffic_cost(self,x,y,radius=4.0):
         cost=0.0
@@ -366,6 +376,7 @@ def scenario(number, scenario_dir=None):
               vehicle_width=data.get('vehicle',{}).get('width',CAR_WIDTH),
               safety_margin=data.get('vehicle',{}).get('safety_margin',SAFETY_MARGIN),
               metadata={'coordinate_frame':m.get('coordinate_frame','local_world'),
+                        'units':m.get('units','meters'),
                         'source':data.get('source','simulation')})
     for h in data.get('potholes',[]):
         cx,cy=h['center']
@@ -384,6 +395,8 @@ def available_scenarios():
 
 
 def segment_free(road,a,b,step=0.12):
+    if road.observation_grid is not None and not road.observed_segment_free(a, b):
+        return False
     distance=math.dist(a,b)
     return all(road.free(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])) for t in
                np.linspace(0,1,max(2,math.ceil(distance/step)+1)))

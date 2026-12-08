@@ -194,3 +194,136 @@ python dwa_pothole_simulator.py --scenario 6
 
 ## Research note
 The two algorithms are **educational, independently specified implementations**, not the authors' original code. RRT is a global geometric planner; DWA is a local motion planner, so their time metrics and success criteria differ. These examples do not establish real-vehicle safety.
+
+## Plan with stereo observations
+
+Use a matched `scenario.json` and `grid.npz` from the same perception export:
+
+```bash
+python3 plan_observed.py --scenario /path/to/scenario.json \
+  --grid /path/to/grid.npz --planner AStar
+```
+
+The scenario supplies the road geometry, ego footprint, and goal. The NPZ
+supplies the occupancy cells in the scenario's local-world frame. The planner
+accepts the entire padded ego footprint only over cells marked free. Unknown
+cells, blocked cells, and positions outside the raster prevent a placement or
+path segment. The output reports either a path in world coordinates, an
+unavailable endpoint, or that the planner found no route in observed space.
+Use `--planner RRT` to try RRT with the same checks.
+
+For a compact-car scenario with road type and traffic-level metadata, the
+saved two-class MLP can select a planner:
+
+```bash
+python3 plan_observed.py --scenario /path/to/scenario.json \
+  --grid /path/to/grid.npz \
+  --model Benchmark/results/compact_corridor_profile/model.npz
+```
+
+This checkpoint predicts from geometry features learned on synthetic data.
+Observation coverage is enforced by the planner. Training a selector on
+coverage features requires labels from partial-observation scenarios. Use a
+grid and scenario from the same frame or fused map. Lattice checks catch
+coordinate mismatches, but the NPZ format has no frame identifier to verify
+the pairing automatically.
+
+## Run perception, selection, and planning in one command
+
+From the project root, activate a Python environment and install the project
+dependencies if needed:
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+Replace the example paths with your own files and run:
+
+```bash
+python3 run_perception_planning.py \
+  --left-image /path/to/rectified_left.png \
+  --stereo /path/to/calibrated_frame.npz \
+  --context /path/to/compact_planner_context.json \
+  --output runs/perception_planning_demo
+```
+
+| Argument | What to provide |
+| --- | --- |
+| `--left-image` | The rectified left RGB image for the same stereo frame. Omit this flag if the frame NPZ already contains `left_rgb`. |
+| `--stereo` | A calibrated frame NPZ with depth aligned to the left image, camera intrinsics, and the camera-to-map pose. The depth can be metric or include explicit units. For a separate pose JSON, add `--world-from-camera /path/to/pose.json`. Use `plan_observed.py` if you already have an exported top-down occupancy grid. |
+| `--context` | A starting scenario JSON with the road boundary, vehicle configuration, start, goal, and any known traffic. The coordinate frame must match the stereo pose. See the example below. |
+| `--output` | A new directory for the perception files and planning result. Choose another name if it already exists. |
+
+### Example compact-car context
+
+Save this example as `compact_planner_context.json`. The boundary, start,
+and goal below describe an illustrative 20 m by 8 m road. Replace those
+coordinates and the scene categories with values for your replay.
+
+```json
+{
+  "id": "compact_replay",
+  "name": "Compact-car stereo replay",
+  "source": "demo_context",
+  "map": {
+    "coordinate_frame": "local_world",
+    "units": "meters",
+    "origin": [0, 0],
+    "resolution": 0.1
+  },
+  "road": {
+    "boundary": [[0, 0], [20, 0], [20, 8], [0, 8]],
+    "lane_boundaries": []
+  },
+  "vehicle": {
+    "position": [3, 4],
+    "heading": 0,
+    "speed": 0,
+    "length": 3.8,
+    "width": 1.7,
+    "safety_margin": 0.25
+  },
+  "goal": [17, 4],
+  "potholes": [],
+  "traffic": [],
+  "experiment_metadata": {
+    "vehicle_id": "compact",
+    "road_type": "straight",
+    "traffic_density": "none"
+  }
+}
+```
+
+The adapter rebuilds the pothole list from stereo-confirmed detections. It
+updates vehicle position and heading if the frame provides a vehicle pose.
+An empty traffic list means the context supplies no traffic footprints.
+
+The default selector expects the compact vehicle dimensions shown above and
+recognizes `straight`, `gentle_curve`, `sharp_curve`, `s_curve`, and
+`variable_width` for `road_type`, and `none`, `low`, `medium`, and `high`
+for `traffic_density`. To use another compatible checkpoint, pass
+`--model /path/to/model.npz`. See the
+[planner-selector guide](Training/Planner_Selection.md) to rebuild the default checkpoint.
+
+### What the command does
+
+1. PotNet segments potholes in the image. Stereo reconstruction estimates
+   their footprints and depth and places them in the map frame.
+2. The adapter writes `perception/scenario.json` with the measured potholes
+   and `perception/grid.npz` with observed free, blocked, and unknown cells.
+3. The selector extracts its geometry features from the scenario and picks A*
+   or RRT. The chosen planner attempts a route using the observation grid.
+   It requires the padded vehicle footprint to stay in observed free space.
+4. `planning_result.json` records the selected planner, its scores, and
+   either a route in world coordinates or the reason planning could not proceed.
+
+The runner uses the local perception adapter when present. Otherwise it
+reads the perception files and checkpoint from the locally available
+`origin/PathPlanning` merge without changing the checkout. Use
+`--perception-dir` to point to another checkout and `--perception-python` to
+choose a Python environment with PotNet dependencies, including PyTorch
+and Pillow. CPU is the default.
+
+The segmentation preview is saved as `perception/mask.png`. If the route
+fails because the start, goal, or connecting road lacks observed free space,
+check the observation preview in `perception/grid.png`.

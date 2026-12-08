@@ -51,7 +51,10 @@ class PlanningGrid:
             return False
         dx, dy = b[0] - a[0], b[1] - a[1]
         if abs(dx) == 1 and abs(dy) == 1:
-            return self.is_free((a[0] + dx, a[1])) and self.is_free((a[0], a[1] + dy))
+            if not (self.is_free((a[0] + dx, a[1])) and self.is_free((a[0], a[1] + dy))):
+                return False
+        if self.road.observation_grid is not None:
+            return self.road.observed_segment_free(self.to_world(a), self.to_world(b))
         return True
 
     def _distance_field(self):

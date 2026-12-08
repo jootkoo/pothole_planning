@@ -135,6 +135,8 @@ class RRTPlanner:
                    nearest[1] + (target[1] - nearest[1]) * scale)
             if not grid_segment_free(self.grid, nearest, new):
                 continue
+            if self.road.observation_grid is not None and not self.road.observed_segment_free(nearest, new):
+                continue
             nodes.append(new)
             parents.append(nearest_index)
             if (math.dist(new, goal) <= self.step_size
